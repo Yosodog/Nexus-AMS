@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Requests\Admin\BulkUpdateCityGrantsRequest;
 use App\Http\Requests\Admin\SendCityGrantReminderRequest;
+use App\Http\Requests\Admin\StoreCityGrantRangeRequest;
 use App\Http\Requests\Admin\StoreCityGrantRequest;
 use App\Http\Requests\Admin\UpdateCityGrantRequest;
 use App\Jobs\SendCityGrantRemindersJob;
@@ -11,6 +13,7 @@ use App\Models\CityGrantRequest;
 use App\Services\AuditLogger;
 use App\Services\CityCostService;
 use App\Services\CityGrantService;
+use App\Services\CityGrantTierService;
 use App\Services\GrantRequirementService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -29,6 +32,7 @@ class CityGrantController
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly GrantRequirementService $grantRequirementService,
+        private readonly CityGrantTierService $cityGrantTierService,
     ) {}
 
     /**
@@ -73,6 +77,7 @@ class CityGrantController
         $totalApproved = CityGrantRequest::where('status', 'approved')->count();
         $totalDenied = CityGrantRequest::where('status', 'denied')->count();
         $pendingCount = $pendingRequests->count();
+        $pendingCountsByCity = $pendingRequests->countBy('city_number');
         $totalFundsDistributed = CityGrantRequest::where('status', 'approved')->sum('grant_amount');
         $grantApprovalsEnabled = SettingService::isGrantApprovalsEnabled();
 
@@ -85,6 +90,7 @@ class CityGrantController
                 'totalApproved',
                 'totalDenied',
                 'pendingCount',
+                'pendingCountsByCity',
                 'totalFundsDistributed',
                 'grantApprovalsEnabled'
             )
@@ -176,21 +182,7 @@ class CityGrantController
         ]);
 
         $after = $city_grant->fresh()->only(['city_number', 'grant_amount', 'enabled', 'description', 'requirements']);
-        $changes = [];
-
-        foreach ($after as $field => $value) {
-            $beforeValue = $before[$field] ?? null;
-            $valuesDiffer = is_array($beforeValue) || is_array($value)
-                ? $beforeValue != $value
-                : (string) $beforeValue !== (string) $value;
-
-            if ($valuesDiffer) {
-                $changes[$field] = [
-                    'from' => $beforeValue,
-                    'to' => $value,
-                ];
-            }
-        }
+        $changes = $this->cityGrantTierService->changes($before, $after);
 
         $this->auditLogger->recordAfterCommit(
             category: 'grants',
@@ -240,6 +232,74 @@ class CityGrantController
             'alert-type',
             'success'
         );
+    }
+
+    /**
+     * Create one city grant for every city in a range that does not have one yet.
+     */
+    public function createCityGrantRange(StoreCityGrantRangeRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $result = $this->cityGrantTierService->createRange(
+            (int) $validated['city_from'],
+            (int) $validated['city_to'],
+            [
+                'grant_amount' => (int) $validated['grant_amount'],
+                'enabled' => (bool) $validated['enabled'],
+                'description' => $validated['description'] ?? '',
+                'requirements' => $this->grantRequirementService->normalize($validated['requirements'] ?? null),
+            ]
+        );
+
+        $createdCount = count($result['created']);
+        $skippedCities = implode(', ', $result['skipped']);
+
+        if ($createdCount === 0) {
+            return redirect()->route('admin.grants.city')->with([
+                'alert-message' => 'No city grants were created. Every city in that range already has one.',
+                'alert-type' => 'error',
+            ]);
+        }
+
+        $message = trans_choice('{1} :count city grant created.|[2,*] :count city grants created.', $createdCount);
+
+        if ($skippedCities !== '') {
+            $message .= " Skipped cities that already have one: {$skippedCities}.";
+        }
+
+        return redirect()->route('admin.grants.city')->with([
+            'alert-message' => $message,
+            'alert-type' => 'success',
+        ]);
+    }
+
+    /**
+     * Apply the chosen fields to every selected city grant.
+     */
+    public function bulkUpdateCityGrants(BulkUpdateCityGrantsRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $attributes = collect($request->selectedFields())
+            ->mapWithKeys(fn (string $field): array => [$field => match ($field) {
+                'grant_amount' => (int) $validated['grant_amount'],
+                'enabled' => (bool) $validated['enabled'],
+                'description' => $validated['description'] ?? '',
+                'requirements' => $this->grantRequirementService->normalize($validated['requirements'] ?? null),
+            }])
+            ->all();
+
+        $updatedCount = $this->cityGrantTierService->updateMany(
+            array_map(intval(...), $validated['grant_ids']),
+            $attributes
+        );
+
+        return redirect()->route('admin.grants.city')->with([
+            'alert-message' => $updatedCount === 0
+                ? 'The selected city grants already had those values.'
+                : trans_choice('{1} :count city grant updated.|[2,*] :count city grants updated.', $updatedCount),
+            'alert-type' => 'success',
+        ]);
     }
 
     public function sendReminders(SendCityGrantReminderRequest $request): RedirectResponse
