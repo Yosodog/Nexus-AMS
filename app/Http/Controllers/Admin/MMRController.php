@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkEditMMRTiersRequest;
+use App\Http\Requests\Admin\StoreMMRTierRangeRequest;
 use App\Http\Requests\Admin\UpdateAllMMRTiersRequest;
 use App\Http\Requests\Admin\UpdateMMRAssistantSettingsRequest;
 use App\Models\MMRSetting;
@@ -14,6 +15,7 @@ use App\Services\AuditLogger;
 use App\Services\MMRService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,6 +95,68 @@ class MMRController extends Controller
 
         return redirect()->route('admin.mmr.index')->with([
             'alert-message' => "Tier for {$validated['city_count']} cities created.",
+            'alert-type' => 'success',
+        ]);
+    }
+
+    /**
+     * Create one tier for every city count in a range that does not have one yet.
+     */
+    public function storeRange(StoreMMRTierRangeRequest $request): RedirectResponse
+    {
+        $cityFrom = $request->integer('city_from');
+        $cityTo = $request->integer('city_to');
+        $values = $request->tierValues();
+
+        try {
+            [$created, $skipped] = DB::transaction(function () use ($cityFrom, $cityTo, $values): array {
+                $skipped = MMRTier::query()
+                    ->whereBetween('city_count', [$cityFrom, $cityTo])
+                    ->orderBy('city_count')
+                    ->pluck('city_count')
+                    ->map(fn (mixed $cityCount): int => (int) $cityCount)
+                    ->all();
+                $created = array_values(array_diff(range($cityFrom, $cityTo), $skipped));
+
+                foreach ($created as $cityCount) {
+                    MMRTier::query()->create(['city_count' => $cityCount, ...$values]);
+                }
+
+                return [$created, $skipped];
+            });
+        } catch (UniqueConstraintViolationException) {
+            return redirect()->route('admin.mmr.index')->withInput()->withErrors([
+                'city_from' => 'Another admin just added a tier in this range. Nothing was created, so try again.',
+            ]);
+        }
+
+        if ($created === []) {
+            return redirect()->route('admin.mmr.index')->with([
+                'alert-message' => 'No tiers were created. Every city count in that range already has one.',
+                'alert-type' => 'error',
+            ]);
+        }
+
+        $this->auditLogger->success(
+            category: 'settings',
+            action: 'mmr_tiers_created',
+            context: [
+                'data' => [
+                    'city_counts' => $created,
+                    'values' => $values,
+                ],
+            ],
+            message: 'MMR tiers created.'
+        );
+
+        $message = trans_choice('{1} :count tier created.|[2,*] :count tiers created.', count($created));
+
+        if ($skipped !== []) {
+            $message .= ' Skipped city counts that already have one: '.implode(', ', $skipped).'.';
+        }
+
+        return redirect()->route('admin.mmr.index')->with([
+            'alert-message' => $message,
             'alert-type' => 'success',
         ]);
     }
