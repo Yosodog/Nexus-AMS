@@ -80,6 +80,61 @@
             </x-card>
         </div>
 
+        <x-card title="Add a Range of Tiers">
+            <x-slot:menu>
+                <span class="badge badge-info">Values are per city</span>
+            </x-slot:menu>
+
+            <form method="POST" action="{{ route('admin.mmr.store-range') }}" class="space-y-6" id="mmrRangeForm">
+                @csrf
+
+                <div class="grid gap-6 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            @foreach(['city_from' => 'First city count', 'city_to' => 'Last city count'] as $field => $label)
+                                <label class="block space-y-2">
+                                    <span class="text-sm font-medium">{{ $label }}</span>
+                                    <input type="number" name="{{ $field }}" value="{{ old($field) }}" class="input w-full @error($field) input-error @enderror" min="1" max="255" step="1" required>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('city_from')
+                            <div class="text-sm text-error">{{ $message }}</div>
+                        @enderror
+                        @error('city_to')
+                            <div class="text-sm text-error">{{ $message }}</div>
+                        @enderror
+
+                        <p class="text-sm nexus-text-muted" id="mmrRangePreview" aria-live="polite">City counts that already have a tier are skipped.</p>
+
+                        <label class="block space-y-2">
+                            <span class="text-sm font-medium">Copy values from</span>
+                            <select class="select w-full" id="mmrRangeCopy">
+                                <option value="">Enter values myself</option>
+                                @foreach($tiers as $tier)
+                                    <option value="{{ $tier->id }}">City count {{ $tier->city_count }}</option>
+                                @endforeach
+                            </select>
+                            <span class="block text-sm nexus-text-muted">Fills the fields so you can adjust them before saving.</span>
+                        </label>
+                    </div>
+
+                    <div class="space-y-6">
+                        @include('admin.mmr.partials.value-fields', ['title' => 'Resources', 'badge' => 'Per city', 'fields' => $resourceFields, 'inputName' => 'values', 'placeholder' => '0'])
+                        @include('admin.mmr.partials.value-fields', ['title' => 'Readiness', 'badge' => 'Buildings and slots', 'fields' => $readinessFields, 'inputName' => 'values', 'placeholder' => '0'])
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="text-sm nexus-text-muted">Every new tier gets these values. Blank fields are saved as 0.</div>
+                    <button type="submit" class="btn btn-primary">
+                        <x-icon name="o-plus-circle" class="size-4" />
+                        <span id="mmrRangeSubmitLabel">Add tiers</span>
+                    </button>
+                </div>
+            </form>
+        </x-card>
+
         <x-card title="Tier Configuration" id="tier-config-table">
             <x-slot:menu>
                 <span class="badge badge-info">Values are per city</span>
@@ -214,41 +269,8 @@
                     </div>
 
                     <div class="space-y-6">
-                        <div>
-                            <div class="mb-3 flex flex-wrap items-center gap-2">
-                                <span class="font-semibold">Resources</span>
-                                <span class="badge badge-ghost">Per city</span>
-                            </div>
-                            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                @foreach($resourceFields as $field)
-                                    <label class="block space-y-2">
-                                        <span class="text-sm font-medium capitalize">{{ $field }}</span>
-                                        <input type="number" name="resources[{{ $field }}]" value="{{ old("resources.{$field}") }}" class="input w-full @error("resources.{$field}") input-error @enderror" min="0" inputmode="numeric" placeholder="Leave blank">
-                                        @error("resources.{$field}")
-                                            <span class="text-xs text-error">{{ $message }}</span>
-                                        @enderror
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="mb-3 flex flex-wrap items-center gap-2">
-                                <span class="font-semibold">Readiness</span>
-                                <span class="badge badge-ghost">Buildings and slots</span>
-                            </div>
-                            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                @foreach($readinessFields as $field)
-                                    <label class="block space-y-2">
-                                        <span class="text-sm font-medium capitalize">{{ $field }}</span>
-                                        <input type="number" name="resources[{{ $field }}]" value="{{ old("resources.{$field}") }}" class="input w-full @error("resources.{$field}") input-error @enderror" min="0" inputmode="numeric" placeholder="Leave blank">
-                                        @error("resources.{$field}")
-                                            <span class="text-xs text-error">{{ $message }}</span>
-                                        @enderror
-                                    </label>
-                                @endforeach
-                            </div>
-                        </div>
+                        @include('admin.mmr.partials.value-fields', ['title' => 'Resources', 'badge' => 'Per city', 'fields' => $resourceFields, 'inputName' => 'resources', 'placeholder' => 'Leave blank'])
+                        @include('admin.mmr.partials.value-fields', ['title' => 'Readiness', 'badge' => 'Buildings and slots', 'fields' => $readinessFields, 'inputName' => 'resources', 'placeholder' => 'Leave blank'])
                     </div>
                 </div>
 
@@ -570,6 +592,65 @@
                     input.checked = false;
                 });
             });
+
+            const rangeForm = document.getElementById('mmrRangeForm');
+            const rangePreview = document.getElementById('mmrRangePreview');
+            const rangeSubmitLabel = document.getElementById('mmrRangeSubmitLabel');
+            const rangeTiers = {{ Illuminate\Support\Js::from($tiers) }};
+            const maxRangeTiers = {{ \App\Http\Requests\Admin\StoreMMRTierRangeRequest::MAX_TIERS }};
+
+            const updateRangePreview = () => {
+                const first = Number(rangeForm.elements.city_from.value);
+                const last = Number(rangeForm.elements.city_to.value);
+
+                rangeSubmitLabel.textContent = 'Add tiers';
+
+                if (!first || !last) {
+                    rangePreview.textContent = 'City counts that already have a tier are skipped.';
+                    return;
+                }
+
+                if (last < first) {
+                    rangePreview.textContent = 'The last city count must be the same as or higher than the first.';
+                    return;
+                }
+
+                if (last - first >= maxRangeTiers) {
+                    rangePreview.textContent = `Create at most ${maxRangeTiers} tiers at a time.`;
+                    return;
+                }
+
+                const existing = rangeTiers
+                    .map((tier) => Number(tier.city_count))
+                    .filter((cityCount) => cityCount >= first && cityCount <= last);
+                const newCount = last - first + 1 - existing.length;
+                const countLabel = `${newCount} tier${newCount === 1 ? '' : 's'}`;
+
+                rangePreview.textContent = existing.length === 0
+                    ? `Adds ${countLabel}.`
+                    : `Adds ${countLabel}. Skips city counts that already have one: ${existing.join(', ')}.`;
+
+                if (newCount > 0) {
+                    rangeSubmitLabel.textContent = `Add ${countLabel}`;
+                }
+            };
+
+            if (rangeForm) {
+                rangeForm.elements.city_from.addEventListener('input', updateRangePreview);
+                rangeForm.elements.city_to.addEventListener('input', updateRangePreview);
+                document.getElementById('mmrRangeCopy').addEventListener('change', (event) => {
+                    const source = rangeTiers.find((tier) => String(tier.id) === event.target.value);
+
+                    if (!source) {
+                        return;
+                    }
+
+                    rangeForm.querySelectorAll('[data-mmr-value]').forEach((input) => {
+                        input.value = source[input.dataset.mmrValue] ?? 0;
+                    });
+                });
+                updateRangePreview();
+            }
 
             const stripHtml = (value) => {
                 const div = document.createElement('div');

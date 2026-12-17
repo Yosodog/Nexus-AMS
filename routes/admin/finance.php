@@ -128,6 +128,14 @@ Route::post('/grants/city/create', [CityGrantController::class, 'createCityGrant
     'admin.grants.city.create'
 );
 
+Route::post('/grants/city/create-range', [CityGrantController::class, 'createCityGrantRange'])->name(
+    'admin.grants.city.create-range'
+);
+
+Route::post('/grants/city/bulk-update', [CityGrantController::class, 'bulkUpdateCityGrants'])->name(
+    'admin.grants.city.bulk-update'
+);
+
 Route::post('/grants/city/reminders', [CityGrantController::class, 'sendReminders'])->name(
     'admin.grants.city.reminders'
 );

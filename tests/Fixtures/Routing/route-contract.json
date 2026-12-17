@@ -6151,6 +6151,36 @@
     {
         "domain": null,
         "method": "POST",
+        "uri": "admin/grants/city/create-range",
+        "name": "admin.grants.city.create-range",
+        "action": "App\\Http\\Controllers\\Admin\\CityGrantController@createCityGrantRange",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "POST",
+        "uri": "admin/grants/city/bulk-update",
+        "name": "admin.grants.city.bulk-update",
+        "action": "App\\Http\\Controllers\\Admin\\CityGrantController@bulkUpdateCityGrants",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "POST",
         "uri": "admin/grants/city/reminders",
         "name": "admin.grants.city.reminders",
         "action": "App\\Http\\Controllers\\Admin\\CityGrantController@sendReminders",
@@ -9305,6 +9335,21 @@
         "uri": "admin/mmr/store",
         "name": "admin.mmr.store",
         "action": "App\\Http\\Controllers\\Admin\\MMRController@store",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "POST",
+        "uri": "admin/mmr/store-range",
+        "name": "admin.mmr.store-range",
+        "action": "App\\Http\\Controllers\\Admin\\MMRController@storeRange",
         "middleware": [
             "web",
             "Illuminate\\Auth\\Middleware\\Authenticate",
