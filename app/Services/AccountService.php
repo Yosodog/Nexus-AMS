@@ -237,11 +237,29 @@ class AccountService
         int $toAccountId,
         array $resources
     ): void {
-        try {
-            $nationId = (int) Auth::user()->nation_id;
+        self::transferBetweenOwnAccounts(
+            (int) Auth::user()->nation_id,
+            $fromAccountId,
+            $toAccountId,
+            $resources
+        );
+    }
 
-            Cache::lock("account-transfer:nation:{$nationId}", 15)
-                ->block(5, function () use ($resources, $nationId, $fromAccountId, $toAccountId): void {
+    /**
+     * Move resources between two accounts of the same nation and return the ledger row.
+     * Callers must pass the nation of the authenticated member; both accounts are checked against it.
+     *
+     * @throws UserErrorException
+     */
+    public static function transferBetweenOwnAccounts(
+        int $nationId,
+        int $fromAccountId,
+        int $toAccountId,
+        array $resources
+    ): Transaction {
+        try {
+            return Cache::lock("account-transfer:nation:{$nationId}", 15)
+                ->block(5, function () use ($resources, $nationId, $fromAccountId, $toAccountId): Transaction {
                     DB::beginTransaction();
 
                     try {
@@ -266,7 +284,7 @@ class AccountService
                         $fromAccount->save();
                         $toAccount->save();
 
-                        TransactionService::createTransaction(
+                        $transaction = TransactionService::createTransaction(
                             $resources,
                             $nationId,
                             $fromAccountId,
@@ -276,6 +294,8 @@ class AccountService
                         );
 
                         DB::commit();
+
+                        return $transaction;
                     } catch (Exception $e) {
                         // Rollback in case of error
                         DB::rollBack();

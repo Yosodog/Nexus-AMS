@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreIntelReportRequest;
-use App\Models\IntelReport;
 use App\Models\Nation;
 use App\Services\IntelReportParser;
 use App\Services\IntelReportService;
@@ -20,29 +19,22 @@ class IntelReportController extends Controller
     /**
      * @return Factory|View|Application|RedirectResponse|object
      */
-    public function index(Request $request)
+    public function index(Request $request, IntelReportService $service)
     {
         $nationId = $request->integer('nation_id');
         $selectedNation = null;
 
-        $query = IntelReport::with(['nation', 'user'])->latest();
-
         if ($nationId) {
             $selectedNation = Nation::find($nationId);
 
-            if ($selectedNation) {
-                $query->where(function ($builder) use ($selectedNation) {
-                    $builder->where('nation_id', $selectedNation->id)
-                        ->orWhere('nation_name', $selectedNation->nation_name);
-                });
-            } else {
+            if (! $selectedNation) {
                 return redirect()
                     ->route('defense.intel')
                     ->with(['alert-message' => 'Nation not found.', 'alert-type' => 'error']);
             }
         }
 
-        $reports = $query->paginate(15)->appends($request->only('nation_id'));
+        $reports = $service->reportsQuery($selectedNation)->paginate(15)->appends($request->only('nation_id'));
 
         return view('defense.intel', [
             'reports' => $reports,

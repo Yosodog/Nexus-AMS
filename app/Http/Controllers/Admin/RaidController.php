@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Raids\StoreNoRaidAllianceRequest;
+use App\Http\Requests\Admin\Raids\UpdateRaidTopCapRequest;
 use App\Models\NoRaidList;
-use App\Services\AuditLogger;
 use App\Services\RaidPolicyService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -13,16 +14,12 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
 class RaidController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(
-        private readonly AuditLogger $auditLogger,
-        private readonly RaidPolicyService $raidPolicy,
-    ) {}
+    public function __construct(private readonly RaidPolicyService $raidPolicy) {}
 
     /**
      * @return Factory|View|Application|object
@@ -47,33 +44,11 @@ class RaidController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function storeNoRaid(Request $request)
+    public function storeNoRaid(StoreNoRaidAllianceRequest $request)
     {
         $this->authorize('manage-raids');
 
-        $request->validate([
-            'alliance_id' => [
-                'required',
-                'integer',
-                'unique:no_raid_list,alliance_id',
-                'exists:alliances,id',
-            ],
-        ]);
-        NoRaidList::create([
-            'alliance_id' => $request->alliance_id,
-        ]);
-        $this->raidPolicy->bumpVersion();
-
-        $this->auditLogger->success(
-            category: 'settings',
-            action: 'no_raid_alliance_added',
-            context: [
-                'data' => [
-                    'alliance_id' => (int) $request->alliance_id,
-                ],
-            ],
-            message: 'Alliance added to no-raid list.'
-        );
+        $this->raidPolicy->addNoRaidAlliance((int) $request->validated('alliance_id'));
 
         return redirect()->route('admin.raids.index')->with('alert-message', 'Alliance added to no-raid list')->with('alert-type', 'success');
     }
@@ -87,19 +62,7 @@ class RaidController extends Controller
     {
         $this->authorize('manage-raids');
 
-        NoRaidList::where('id', $id)->delete();
-        $this->raidPolicy->bumpVersion();
-
-        $this->auditLogger->success(
-            category: 'settings',
-            action: 'no_raid_alliance_removed',
-            context: [
-                'data' => [
-                    'no_raid_list_id' => $id,
-                ],
-            ],
-            message: 'Alliance removed from no-raid list.'
-        );
+        $this->raidPolicy->removeNoRaidEntry($id);
 
         return redirect()->route('admin.raids.index')->with('alert-message', 'Alliance removed from no-raid list')->with('alert-type', 'success');
     }
@@ -109,29 +72,11 @@ class RaidController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function updateTopCap(Request $request)
+    public function updateTopCap(UpdateRaidTopCapRequest $request)
     {
         $this->authorize('manage-raids');
 
-        $previous = SettingService::getTopRaidable();
-        $request->validate(['top_cap' => 'required|integer|min:1|max:1000']);
-
-        SettingService::setTopRaidable($request->input('top_cap'));
-        $this->raidPolicy->bumpVersion();
-
-        $this->auditLogger->success(
-            category: 'settings',
-            action: 'raid_top_cap_updated',
-            context: [
-                'changes' => [
-                    'raid_top_alliance_cap' => [
-                        'from' => $previous,
-                        'to' => (int) $request->input('top_cap'),
-                    ],
-                ],
-            ],
-            message: 'Raid top cap updated.'
-        );
+        $this->raidPolicy->updateTopCap((int) $request->validated('top_cap'));
 
         return redirect()->route('admin.raids.index')->with('alert-message', 'Top alliance cap updated')->with('alert-type', 'success');
     }

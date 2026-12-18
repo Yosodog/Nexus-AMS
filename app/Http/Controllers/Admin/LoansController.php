@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\LoanStatus;
+use App\Http\Requests\Admin\ApproveLoanRequest;
 use App\Http\Requests\Admin\UpdateLoanDefaultInterestRateRequest;
 use App\Models\Loan;
 use App\Services\AuditLogger;
+use App\Services\Loans\LoanAdminReportService;
 use App\Services\LoanService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -15,7 +17,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class LoansController
@@ -26,10 +27,13 @@ class LoansController
 
     protected AuditLogger $auditLogger;
 
-    public function __construct(LoanService $loanService, AuditLogger $auditLogger)
+    protected LoanAdminReportService $loanReports;
+
+    public function __construct(LoanService $loanService, AuditLogger $auditLogger, LoanAdminReportService $loanReports)
     {
         $this->loanService = $loanService;
         $this->auditLogger = $auditLogger;
+        $this->loanReports = $loanReports;
     }
 
     /**
@@ -50,35 +54,9 @@ class LoansController
         $activeLoans = Loan::whereIn('status', LoanStatus::activeValues())
             ->with(['nation', 'payments'])
             ->get()
-            ->map(function (Loan $loan) {
-                $loan->current_amount_due = $this->loanService->calculateCurrentAmountDue($loan);
-                $cycleProgress = $this->loanService->getCurrentCycleProgress($loan);
-                $loan->cycle_paid = $cycleProgress['paid_this_cycle'];
-                $loan->cycle_remaining = $cycleProgress['remaining_to_scheduled'];
-                $loan->cycle_start = $cycleProgress['cycle_start'];
-                $loan->cycle_end = $cycleProgress['cycle_end'];
-                $fullPreview = $this->loanService->previewPaymentBreakdown(
-                    $loan,
-                    (float) $loan->remaining_balance + (float) $loan->accrued_interest_due + 999999999
-                );
-                $loan->effective_interest_due_now = (float) $fullPreview['interest'];
-                $loan->total_owed_now = round((float) $loan->remaining_balance + (float) $loan->effective_interest_due_now, 2);
-                $loan->days_to_due = $loan->next_due_date
-                    ? now()->startOfDay()->diffInDays($loan->next_due_date->copy()->startOfDay(), false)
-                    : null;
+            ->map(fn (Loan $loan): Loan => $this->loanReports->withActiveSummary($loan));
 
-                return $loan;
-            });
-
-        $portfolioStats = [
-            'active_count' => $activeLoans->count(),
-            'missed_count' => $activeLoans->where('status', LoanStatus::Missed)->count(),
-            'outstanding_principal' => (float) $activeLoans->sum('remaining_balance'),
-            'past_due_total' => (float) $activeLoans->sum('past_due_amount'),
-            'accrued_interest_total' => (float) $activeLoans->sum('effective_interest_due_now'),
-            'current_due_total' => (float) $activeLoans->sum('current_amount_due'),
-            'total_payoff_now' => (float) $activeLoans->sum('total_owed_now'),
-        ];
+        $portfolioStats = $this->loanReports->portfolioStats($activeLoans);
 
         $defaultLoanInterestRate = SettingService::getDefaultLoanInterestRate();
         $loanApplicationsEnabled = SettingService::isLoanApplicationsEnabled();
@@ -103,15 +81,9 @@ class LoansController
      *
      * @throws AuthorizationException
      */
-    public function approve(Request $request, Loan $loan): RedirectResponse
+    public function approve(ApproveLoanRequest $request, Loan $loan): RedirectResponse
     {
-        $this->authorize('manage-loans');
-
-        $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:'.$loan->amount],
-            'interest_rate' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
-            'term_weeks' => ['required', 'integer', 'between:1,52'],
-        ]);
+        $validated = $request->validated();
 
         $this->loanService->approveLoan(
             $loan,
@@ -217,45 +189,10 @@ class LoansController
         $this->authorize('view-loans');
 
         $loan->load(['payments.account', 'nation']);
-        $loanService = app(LoanService::class);
-        $cycleProgress = $loanService->getCurrentCycleProgress($loan);
-        $nextMinimumPayment = $loanService->calculateCurrentAmountDue($loan);
-        $nextPaymentPreview = $loanService->previewPaymentBreakdown(
-            $loan,
-            $nextMinimumPayment > 0
-                ? $nextMinimumPayment
-                : min(
-                    $loanService->calculateWeeklyPayment($loan),
-                    (float) $loan->remaining_balance + (float) $loan->accrued_interest_due
-                )
-        );
-        $fullPayoffPreview = $loanService->previewPaymentBreakdown(
-            $loan,
-            (float) $loan->remaining_balance + (float) $loan->accrued_interest_due + 999999999
-        );
-        $approvedAt = $loan->approved_at ? Carbon::parse($loan->approved_at) : null;
-        $weeksElapsed = $approvedAt
-            ? max(0, (int) floor($approvedAt->diffInDays(now()) / 7))
-            : 0;
-        $payments = $loan->payments;
-        $totals = [
-            'paid_total' => (float) $payments->sum('amount'),
-            'paid_principal' => (float) $payments->sum('principal_paid'),
-            'paid_interest' => (float) $payments->sum('interest_paid'),
-        ];
-        $amortizationSchedule = $loanService->buildAmortizationSchedule($loan);
 
         return view('admin.loans.view', [
             'loan' => $loan,
-            'nextMinimumPayment' => $nextMinimumPayment,
-            'scheduledWeeklyPayment' => $loanService->calculateWeeklyPayment($loan),
-            'nextPaymentPreview' => $nextPaymentPreview,
-            'fullPayoffPreview' => $fullPayoffPreview,
-            'cycleProgress' => $cycleProgress,
-            'weeksElapsed' => $weeksElapsed,
-            'totals' => $totals,
-            'loanPaymentsEnabled' => SettingService::isLoanPaymentsEnabled(),
-            'amortizationSchedule' => $amortizationSchedule,
+            ...$this->loanReports->detail($loan),
         ]);
     }
 

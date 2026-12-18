@@ -40,6 +40,75 @@ class RaidPolicyService
         Cache::increment(self::VERSION_KEY);
     }
 
+    /**
+     * Put an alliance on the no-raid list and invalidate cached finder results.
+     */
+    public function addNoRaidAlliance(int $allianceId): NoRaidList
+    {
+        $entry = NoRaidList::create([
+            'alliance_id' => $allianceId,
+        ]);
+        $this->bumpVersion();
+
+        app(AuditLogger::class)->success(
+            category: 'settings',
+            action: 'no_raid_alliance_added',
+            context: [
+                'data' => [
+                    'alliance_id' => $allianceId,
+                ],
+            ],
+            message: 'Alliance added to no-raid list.'
+        );
+
+        return $entry;
+    }
+
+    /**
+     * Take an entry off the no-raid list by its list ID and invalidate cached finder results.
+     */
+    public function removeNoRaidEntry(int $id): void
+    {
+        NoRaidList::where('id', $id)->delete();
+        $this->bumpVersion();
+
+        app(AuditLogger::class)->success(
+            category: 'settings',
+            action: 'no_raid_alliance_removed',
+            context: [
+                'data' => [
+                    'no_raid_list_id' => $id,
+                ],
+            ],
+            message: 'Alliance removed from no-raid list.'
+        );
+    }
+
+    /**
+     * Change how many of the top alliances by score are protected and invalidate cached finder results.
+     */
+    public function updateTopCap(int $topCap): void
+    {
+        $previous = SettingService::getTopRaidable();
+
+        SettingService::setTopRaidable($topCap);
+        $this->bumpVersion();
+
+        app(AuditLogger::class)->success(
+            category: 'settings',
+            action: 'raid_top_cap_updated',
+            context: [
+                'changes' => [
+                    'raid_top_alliance_cap' => [
+                        'from' => $previous,
+                        'to' => $topCap,
+                    ],
+                ],
+            ],
+            message: 'Raid top cap updated.'
+        );
+    }
+
     public function evaluateAlliance(?int $allianceId): RaidPolicyEvaluation
     {
         $snapshot = $this->snapshot();

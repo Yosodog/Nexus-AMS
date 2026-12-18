@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Role;
+use App\Services\Admin\RoleDirectoryService;
 use App\Services\AuditLogger;
 use App\Services\RoleDelegationService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -20,6 +21,7 @@ class RoleController extends Controller
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly RoleDelegationService $roleDelegationService,
+        private readonly RoleDirectoryService $roleDirectory,
     ) {}
 
     /**
@@ -29,13 +31,7 @@ class RoleController extends Controller
     {
         $this->authorize('view-roles');
 
-        $roles = Role::with([
-            'permissions' => fn ($query) => $query->orderBy('permission'),
-        ])
-            ->withCount('users')
-            ->orderBy('protected', 'desc')
-            ->orderBy('name')
-            ->get();
+        $roles = $this->roleDirectory->rolesQuery()->get();
 
         $stats = [
             'total_roles' => $roles->count(),
@@ -66,13 +62,7 @@ class RoleController extends Controller
         $canViewAssignedUsers = $request->user()->can('view-users');
 
         if ($canViewAssignedUsers) {
-            $role->load([
-                'users' => fn ($query) => $query
-                    ->without('roles')
-                    ->select('users.id', 'users.name', 'users.nation_id')
-                    ->orderBy('name'),
-                'users.nation:id,nation_name,flag',
-            ]);
+            $this->roleDirectory->loadAssignedUsers($role);
         }
 
         return view('admin.roles.edit', compact('role', 'permissions', 'canViewAssignedUsers'));

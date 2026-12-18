@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Settings\ApiAccessSettings;
 use App\Services\Settings\SecurityRetentionSettings;
 use App\Support\Api\ApiRouteStack;
+use App\Support\Api\Docs\ApiDocRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
@@ -246,6 +247,21 @@ class ApiTokenAccessTest extends FeatureTestCase
             ->postJson('/api/v1/_test/payout', ['amount' => 6], [EnsureApiIdempotency::HEADER => 'retry-1'])
             ->assertStatus(422)
             ->assertJsonPath('code', 'idempotency_key_reused');
+    }
+
+    public function test_website_only_endpoints_refuse_tokens_and_stay_out_of_the_docs(): void
+    {
+        $admin = $this->grantPermissions($this->createVerifiedAdmin(), ['manage-war-room']);
+
+        $this->withApiToken($admin, ['staff-military:write'])
+            ->postJson('/api/v1/milcom/settings', [])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'website_only');
+
+        $this->assertArrayNotHasKey(
+            'api.milcom.settings.update',
+            app(ApiDocRegistry::class)->publicRoutes(),
+        );
     }
 
     public function test_the_token_endpoint_describes_the_token_without_needing_a_scope(): void

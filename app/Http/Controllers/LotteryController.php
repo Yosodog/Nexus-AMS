@@ -6,10 +6,8 @@ use App\Exceptions\UserErrorException;
 use App\Http\Requests\PurchaseLotteryTicketsRequest;
 use App\Models\Account;
 use App\Models\LotteryDrawing;
-use App\Models\LotteryTicket;
 use App\Services\AccountService;
 use App\Services\AllianceMemberEligibilityService;
-use App\Services\LotteryRandomizer;
 use App\Services\LotteryService;
 use Exception;
 use Illuminate\Http\RedirectResponse;
@@ -34,37 +32,18 @@ class LotteryController extends Controller
 
         $drawing = $lotteryService->currentDrawing();
         $accounts = AccountService::getAccountsByUser($user);
-        $myTickets = LotteryTicket::query()
-            ->where('lottery_drawing_id', $drawing->id)
-            ->where('user_id', $user->id)
-            ->with('account')
-            ->latest()
+        $myTickets = $lotteryService->memberTicketsQuery($user, $drawing)
             ->paginate(48)
             ->withQueryString();
-        $nationTicketCount = LotteryTicket::query()
-            ->where('lottery_drawing_id', $drawing->id)
-            ->where('nation_id', $user->nation_id)
-            ->count();
-        $recentDrawings = LotteryDrawing::query()
-            ->where('status', LotteryDrawing::STATUS_DRAWN)
-            ->with(['winningTicket.user.nation', 'winningTicket.account'])
-            ->latest('ends_at')
-            ->limit(10)
-            ->get();
+        $recentDrawings = $lotteryService->recentDrawnDrawings();
 
         return view('lottery.index', [
             'drawing' => $drawing,
             'accounts' => $accounts,
             'myTickets' => $myTickets,
             'recentDrawings' => $recentDrawings,
-            'remainingTicketCount' => max(
-                0,
-                LotteryRandomizer::CODE_SPACE_SIZE - $drawing->next_ticket_sequence,
-            ),
-            'remainingNationTicketCount' => max(
-                0,
-                $drawing->max_tickets_per_nation - $nationTicketCount,
-            ),
+            'remainingTicketCount' => $lotteryService->remainingTicketCount($drawing),
+            'remainingNationTicketCount' => $lotteryService->remainingNationTicketCount($drawing, $user->nation_id),
             'purchaseIdempotencyKey' => old('idempotency_key', (string) Str::uuid()),
         ]);
     }

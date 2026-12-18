@@ -151,13 +151,13 @@ return [
         'staff-finance:write' => [
             'audience' => 'staff',
             'label' => 'Bank (write)',
-            'description' => 'Freeze and unfreeze accounts, manage payroll and cancel member transfers.',
+            'description' => 'Freeze and unfreeze accounts, deny withdrawals, refresh offshore balances, manage payroll and cancel member transfers.',
         ],
         'staff-finance:payouts' => [
             'audience' => 'staff',
             'dangerous' => true,
             'label' => 'Bank payouts and balance changes (dangerous)',
-            'description' => 'Approve withdrawals, send manual disbursements, adjust account balances, refund transactions and move offshore funds. Only works while an administrator has enabled dangerous API endpoints.',
+            'description' => 'Approve withdrawals, send manual disbursements, add to or subtract from account balances, refund transactions, move offshore funds and approve war aid and rebuilding payouts. Only works while an administrator has enabled dangerous API endpoints.',
         ],
         'staff-programs:read' => [
             'audience' => 'staff',

@@ -5,14 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkEditMMRTiersRequest;
 use App\Http\Requests\Admin\StoreMMRTierRangeRequest;
+use App\Http\Requests\Admin\StoreMMRTierRequest;
 use App\Http\Requests\Admin\UpdateAllMMRTiersRequest;
 use App\Http\Requests\Admin\UpdateMMRAssistantSettingsRequest;
 use App\Models\MMRSetting;
 use App\Models\MMRTier;
-use App\Models\Nation;
-use App\Services\AllianceMembershipService;
 use App\Services\AuditLogger;
 use App\Services\MMRService;
+use App\Services\MMRTierService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -41,21 +41,15 @@ class MMRController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function index(MMRService $service, AllianceMembershipService $membershipService): View
+    public function index(MMRService $service, MMRTierService $tierService): View
     {
         $this->authorize('view-mmr');
 
         $tiers = MMRTier::orderBy('city_count')->get();
         $weights = $service->getResourceWeights();
 
-        $nations = Nation::with('latestSignIn')
-            ->whereIn('alliance_id', $membershipService->getAllianceIds())
-            ->get()
-            ->filter(fn ($nation) => $nation->latestSignIn); // filter out those missing sign-ins
-
-        $evaluations = $nations->mapWithKeys(function ($nation) use ($service) {
-            return [$nation->id => $service->evaluate($nation, $nation->latestSignIn)];
-        });
+        $nations = $tierService->memberNations();
+        $evaluations = $tierService->evaluations($nations);
 
         return view('admin.mmr.index', compact('tiers', 'nations', 'evaluations', 'weights'));
     }
@@ -63,35 +57,11 @@ class MMRController extends Controller
     /**
      * @throws AuthorizationException
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreMMRTierRequest $request, MMRTierService $tiers): RedirectResponse
     {
-        $this->authorize('manage-mmr');
+        $validated = $request->validated();
 
-        $validated = $request->validate([
-            'city_count' => 'required|integer|min:1|unique:mmr_tiers,city_count',
-        ]);
-
-        $tier = MMRTier::create(
-            array_merge(
-                ['city_count' => $validated['city_count']],
-                array_fill_keys([
-                    'money',
-                    'steel',
-                    'aluminum',
-                    'munitions',
-                    'uranium',
-                    'food',
-                    'gasoline',
-                    'barracks',
-                    'factories',
-                    'hangars',
-                    'drydocks',
-                    'missiles',
-                    'nukes',
-                    'spies',
-                ], 0)
-            )
-        );
+        $tiers->create($validated['city_count']);
 
         return redirect()->route('admin.mmr.index')->with([
             'alert-message' => "Tier for {$validated['city_count']} cities created.",
@@ -170,20 +140,16 @@ class MMRController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, MMRTierService $tiers): RedirectResponse
     {
         $this->authorize('manage-mmr');
 
-        $tier = MMRTier::find((int) $request->input('tier_id'));
-
-        if (! $tier || $tier->city_count === 0) {
+        if (! $tiers->delete((int) $request->input('tier_id'))) {
             return redirect()->route('admin.mmr.index')->with([
                 'alert-message' => 'Invalid or protected tier.',
                 'alert-type' => 'error',
             ]);
         }
-
-        $tier->delete();
 
         return redirect()->route('admin.mmr.index')->with([
             'alert-message' => 'Tier deleted.',
@@ -200,22 +166,9 @@ class MMRController extends Controller
      *
      * @return RedirectResponse A redirect response indicating the result of the operation.
      */
-    public function updateAll(UpdateAllMMRTiersRequest $request): RedirectResponse
+    public function updateAll(UpdateAllMMRTiersRequest $request, MMRTierService $tiers): RedirectResponse
     {
-        $validated = $request->validated();
-
-        DB::transaction(function () use ($validated): void {
-            foreach ($validated['tiers'] as $id => $data) {
-                $tier = MMRTier::query()->findOrFail((int) $id);
-                $update = [];
-
-                foreach (UpdateAllMMRTiersRequest::FIELDS as $field) {
-                    $update[$field] = (int) ($data[$field] ?? 0);
-                }
-
-                $tier->update($update);
-            }
-        });
+        $tiers->updateAll($request->validated()['tiers']);
 
         return redirect()->route('admin.mmr.index')->with([
             'alert-message' => 'All tiers updated.',
@@ -333,48 +286,11 @@ class MMRController extends Controller
     /**
      * @throws AuthorizationException
      */
-    public function updateWeights(Request $request, MMRService $service): RedirectResponse
+    public function updateWeights(Request $request, MMRTierService $tiers): RedirectResponse
     {
         $this->authorize('manage-mmr');
 
-        $previousWeights = SettingService::getMMRResourceWeights();
-        $weights = [];
-
-        foreach ($service->getResourceFields() as $resource) {
-            $value = $request->input("weights.{$resource}");
-
-            if (! is_numeric($value) || $value < 0) {
-                return back()
-                    ->withInput()
-                    ->withErrors(["weights.{$resource}" => 'Weight must be a non-negative number.']);
-            }
-
-            $weights[$resource] = round((float) $value, 2);
-        }
-
-        $total = array_sum($weights);
-
-        if (abs($total - 100) > 0.01) {
-            return back()
-                ->withInput()
-                ->withErrors(['weights' => 'Weights must add up to 100%. Current total: '.number_format($total, 2).'%.']);
-        }
-
-        SettingService::setMMRResourceWeights($weights);
-
-        $this->auditLogger->success(
-            category: 'settings',
-            action: 'mmr_resource_weights_updated',
-            context: [
-                'changes' => [
-                    'weights' => [
-                        'from' => $previousWeights,
-                        'to' => $weights,
-                    ],
-                ],
-            ],
-            message: 'MMR resource weights updated.'
-        );
+        $tiers->updateWeights($request->input('weights'));
 
         return redirect()->route('admin.mmr.index')->with([
             'alert-message' => 'Resource weightings updated.',

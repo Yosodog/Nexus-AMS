@@ -5,6 +5,7 @@ use App\Http\Middleware\Api\EnsureAnyPermission;
 use App\Http\Middleware\Api\EnsureApiIdempotency;
 use App\Http\Middleware\Api\EnsureApiScope;
 use App\Http\Middleware\Api\EnsureDangerousApiEnabled;
+use App\Http\Middleware\Api\EnsureFirstPartySession;
 use App\Http\Middleware\ApplySeoRobotsHeaders;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforceTrustedHost;
@@ -55,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.permission' => EnsureAnyPermission::class,
             'api.dangerous' => EnsureDangerousApiEnabled::class,
             'api.idempotent' => EnsureApiIdempotency::class,
+            'api.session-only' => EnsureFirstPartySession::class,
         ]);
         $middleware->prependToGroup('web', [
             AssignRequestId::class,

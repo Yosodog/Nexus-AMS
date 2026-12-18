@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\AuditRulePreviewRequest;
 use App\Http\Requests\Admin\AuditRuleRequest;
 use App\Models\AuditRule;
 use App\Services\Audit\AuditFieldRegistry;
+use App\Services\Audit\AuditOverviewService;
 use App\Services\Audit\AuditPreviewService;
 use App\Services\Audit\AuditRuleDefinitionService;
 use App\Services\Audit\AuditRuleLifecycleService;
@@ -26,47 +27,15 @@ class AuditRuleController extends Controller
         private readonly AuditRuleDefinitionService $definitions,
         private readonly AuditPreviewService $previewService,
         private readonly AuditRuleLifecycleService $lifecycle,
+        private readonly AuditOverviewService $overview,
     ) {}
 
     public function index(Request $request): View
     {
         $this->authorize('view-audits');
 
-        $priorityOrder = "CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 WHEN 'info' THEN 3 ELSE 4 END";
-        $query = AuditRule::query()->withCount(['results' => fn ($query) => $query->current()]);
-
-        if ($target = AuditTargetType::tryFrom((string) $request->query('target'))) {
-            $query->where('target_type', $target);
-        }
-
-        if ($priority = AuditPriority::tryFrom((string) $request->query('priority'))) {
-            $query->where('priority', $priority);
-        }
-
-        if ($status = AuditEvaluationStatus::tryFrom((string) $request->query('status'))) {
-            $query->where('last_evaluation_status', $status);
-        }
-
-        if ($request->query->has('enabled') && in_array((string) $request->query('enabled'), ['0', '1'], true)) {
-            $query->where('enabled', $request->boolean('enabled'));
-        }
-
-        if ($search = trim((string) $request->query('search'))) {
-            $query->where(function ($query) use ($search): void {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
-
-        $rules = $query->orderByRaw($priorityOrder)->orderBy('name')->get();
-        $rules->each(function (AuditRule $rule): void {
-            $rule->setAttribute('plain_language_summary', is_array($rule->definition)
-                ? $this->definitions->summarize($rule->definition, $rule->target_type)
-                : 'Needs rebuild in the guided editor.');
-        });
-
         return view('admin.audits.rules.index', [
-            'rules' => $rules,
+            'rules' => $this->overview->withSummaries($this->overview->rulesQuery($request->query())->get()),
             'targetTypes' => AuditTargetType::cases(),
             'priorities' => AuditPriority::cases(),
             'evaluationStatuses' => AuditEvaluationStatus::cases(),
@@ -87,20 +56,7 @@ class AuditRuleController extends Controller
 
     public function store(AuditRuleRequest $request): RedirectResponse
     {
-        $data = $request->validated();
-        $targetType = AuditTargetType::from($data['target_type']);
-        $definition = $this->definitions->normalize($data['definition'], $targetType);
-
-        $this->lifecycle->create([
-            'name' => $data['name'],
-            'description' => $data['description'] ?? null,
-            'remediation_guidance' => $data['remediation_guidance'] ?? null,
-            'admin_notes' => $data['admin_notes'] ?? null,
-            'target_type' => $targetType,
-            'priority' => $data['priority'],
-            'definition' => $definition,
-            'enabled' => (bool) $data['enabled'],
-        ], $request->user());
+        $this->lifecycle->createFromInput($request->validated(), $request->user());
 
         return redirect()->route('admin.audits.rules.index')->with([
             'alert-message' => 'Audit rule created successfully.',
@@ -117,19 +73,7 @@ class AuditRuleController extends Controller
 
     public function update(AuditRuleRequest $request, AuditRule $auditRule): RedirectResponse
     {
-        $data = $request->validated();
-        $targetType = AuditTargetType::from($data['target_type']);
-
-        $this->lifecycle->update($auditRule, [
-            'name' => $data['name'],
-            'description' => $data['description'] ?? null,
-            'remediation_guidance' => $data['remediation_guidance'] ?? null,
-            'admin_notes' => $data['admin_notes'] ?? null,
-            'target_type' => $targetType,
-            'priority' => $data['priority'],
-            'definition' => $this->definitions->normalize($data['definition'], $targetType),
-            'enabled' => (bool) $data['enabled'],
-        ], $request->user());
+        $this->lifecycle->updateFromInput($auditRule, $request->validated(), $request->user());
 
         return redirect()->route('admin.audits.rules.index')->with([
             'alert-message' => 'Audit rule updated successfully.',

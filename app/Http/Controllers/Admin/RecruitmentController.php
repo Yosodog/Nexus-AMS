@@ -6,9 +6,8 @@ use App\Http\Requests\Admin\RecruitmentSettingsRequest;
 use App\Http\Requests\Admin\SendRecruitmentTestRequest;
 use App\Http\Requests\Admin\StoreRecruitmentMessageRequest;
 use App\Http\Requests\Admin\UpdateRecruitmentMessageRequest;
-use App\Models\RecruitedNation;
 use App\Models\RecruitmentMessage;
-use App\Services\AllianceMembershipService;
+use App\Services\Admin\RecruitmentAdminService;
 use App\Services\AuditLogger;
 use App\Services\PWMessageService;
 use App\Services\RecruitmentService;
@@ -26,8 +25,8 @@ class RecruitmentController
     public function __construct(
         protected PWMessageService $messageService,
         private readonly AuditLogger $auditLogger,
-        private readonly AllianceMembershipService $membershipService,
         private readonly RecruitmentService $recruitmentService,
+        private readonly RecruitmentAdminService $recruitmentAdmin,
     ) {}
 
     /**
@@ -37,46 +36,13 @@ class RecruitmentController
     {
         $this->authorize('view-recruitment');
 
-        $variants = RecruitmentMessage::query()
-            ->variants()
-            ->orderBy('id')
-            ->get();
-
-        $activeVariants = $variants->where('is_active', true);
-        $totalCurrentSends = (int) $activeVariants->sum('current_sends');
-        $totalCurrentClicks = (int) $activeVariants->sum('current_clicks');
-        $currentCohortCtr = $totalCurrentSends > 0
-            ? round(($totalCurrentClicks / $totalCurrentSends) * 100, 1)
-            : 0.0;
-
-        $totalLifetimeSends = (int) $variants->sum('lifetime_sends');
-        $totalLifetimeClicks = (int) $variants->sum('lifetime_clicks');
-        $lifetimeCtr = $totalLifetimeSends > 0
-            ? round(($totalLifetimeClicks / $totalLifetimeSends) * 100, 1)
-            : 0.0;
-
-        $latestNations = RecruitedNation::with(['nation', 'recruitmentMessage'])
-            ->orderBy('primary_sent_at', 'desc')
-            ->limit(20)
-            ->get();
-
         return view('admin.recruitment.index', [
             'recruitmentEnabled' => SettingService::isRecruitmentEnabled(),
             'followUpEnabled' => SettingService::isRecruitmentFollowUpEnabled(),
             'followUpSubject' => SettingService::getRecruitmentFollowUpSubject(),
             'followUpMessage' => SettingService::getRecruitmentFollowUpMessage(),
-            'variants' => $variants,
-            'activeVariantsCount' => $activeVariants->count(),
-            'totalCurrentSends' => $totalCurrentSends,
-            'totalCurrentClicks' => $totalCurrentClicks,
-            'currentCohortCtr' => $currentCohortCtr,
-            'totalLifetimeSends' => $totalLifetimeSends,
-            'totalLifetimeClicks' => $totalLifetimeClicks,
-            'lifetimeCtr' => $lifetimeCtr,
-            'cohortStartedAt' => SettingService::getRecruitmentCurrentCohortStartedAt(),
+            ...$this->recruitmentAdmin->overview(),
             'userNationId' => auth()->user()?->nation_id,
-            'latestNations' => $latestNations,
-            'primaryAllianceId' => $this->membershipService->getPrimaryAllianceId(),
         ]);
     }
 
@@ -147,24 +113,12 @@ class RecruitmentController
     {
         $this->authorize('manage-recruitment');
 
-        $message = $this->recruitmentService->createMessage([
+        $message = $this->recruitmentAdmin->createMessage([
             'name' => $request->string('name')->toString(),
             'subject' => $request->string('subject')->toString(),
             'message' => $request->input('message'),
             'is_active' => $request->boolean('is_active'),
         ]);
-
-        $this->auditLogger->success(
-            category: 'recruitment',
-            action: 'recruitment_message_created',
-            context: [
-                'message_id' => $message->id,
-                'name' => $message->name,
-                'subject' => $message->subject,
-                'tracking_key' => $message->tracking_key,
-            ],
-            message: "Recruitment message variant '{$message->name}' created. A/B testing cohort metrics have been reset."
-        );
 
         return redirect()
             ->route('admin.recruitment.index')
@@ -179,22 +133,12 @@ class RecruitmentController
     {
         $this->authorize('manage-recruitment');
 
-        $this->recruitmentService->updateMessage($message, [
+        $this->recruitmentAdmin->updateMessage($message, [
             'name' => $request->string('name')->toString(),
             'subject' => $request->string('subject')->toString(),
             'message' => $request->input('message'),
             'is_active' => $request->boolean('is_active'),
         ]);
-
-        $this->auditLogger->success(
-            category: 'recruitment',
-            action: 'recruitment_message_updated',
-            context: [
-                'message_id' => $message->id,
-                'name' => $message->name,
-            ],
-            message: "Recruitment message variant '{$message->name}' updated."
-        );
 
         return redirect()
             ->route('admin.recruitment.index')
@@ -210,17 +154,7 @@ class RecruitmentController
         $this->authorize('manage-recruitment');
 
         $name = $message->name;
-        $this->recruitmentService->deleteMessage($message);
-
-        $this->auditLogger->success(
-            category: 'recruitment',
-            action: 'recruitment_message_deleted',
-            context: [
-                'message_id' => $message->id,
-                'name' => $name,
-            ],
-            message: "Recruitment message variant '{$name}' deleted."
-        );
+        $this->recruitmentAdmin->deleteMessage($message);
 
         return redirect()
             ->route('admin.recruitment.index')
@@ -235,18 +169,8 @@ class RecruitmentController
     {
         $this->authorize('manage-recruitment');
 
-        $isActive = $this->recruitmentService->toggleActive($message);
+        $isActive = $this->recruitmentAdmin->toggleMessage($message);
         $statusText = $isActive ? 'activated' : 'paused';
-
-        $this->auditLogger->success(
-            category: 'recruitment',
-            action: 'recruitment_message_status_toggled',
-            context: [
-                'message_id' => $message->id,
-                'is_active' => $isActive,
-            ],
-            message: "Recruitment message '{$message->name}' {$statusText}."
-        );
 
         return redirect()
             ->route('admin.recruitment.index')

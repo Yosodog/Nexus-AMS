@@ -137,7 +137,7 @@ See [Federation operations](docs/federation-operations.md) and the [federation p
 - City, infrastructure, land, project, research, military purchase, and city-economics calculators
 - Custom pages and Nexus Expression Language support for alliance-specific content
 - Configurable public content, roles, permissions, notifications, tax behavior, offshores, military settings, and operational rules
-- Personal API tokens and protected endpoints for additional automation
+- Personal API tokens with per-token scopes and a documented API covering most member and staff features, so members can build their own tools; dangerous bank endpoints stay off for tokens until an administrator enables them
 
 ## Companion services
 

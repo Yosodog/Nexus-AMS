@@ -5,7 +5,7 @@ return [
     'title' => 'Profile',
     'audience' => 'member',
     'order' => 5,
-    'summary' => 'Who the token belongs to: the user, their nation, roles and permissions.',
+    'summary' => 'Who the token belongs to: the user, their nation, roles and permissions, and their dashboard summary.',
     'endpoints' => [
         'api.v1.profile.show' => [
             'summary' => 'Get your profile',
@@ -33,6 +33,88 @@ return [
                 ],
             ],
             'notes' => ['`permissions` is empty for non-staff accounts.'],
+        ],
+        'api.v1.profile.dashboard' => [
+            'summary' => 'Get your dashboard',
+            'description' => 'The same summary the member dashboard page shows for your own nation: nation headline figures, money totals, military readiness against your city tier, the things that need your attention and any approved leave that is pausing inactivity actions.',
+            'response' => [
+                'data' => [
+                    'nation' => [
+                        'id' => 123456,
+                        'nation_name' => 'Lovelace',
+                        'leader_name' => 'Ada',
+                        'alliance' => ['id' => 877, 'name' => 'Example Alliance'],
+                        'num_cities' => 21,
+                        'score' => 3541.25,
+                        'flag' => 'https://politicsandwar.com/uploads/flag.png',
+                        'updated_at' => '2026-12-17T13:00:04+00:00',
+                        'last_synced_at' => '2026-12-17T12:00:11+00:00',
+                    ],
+                    'finance' => [
+                        'direct_deposit_last_30_days' => 18250000.0,
+                        'tax_last_30_days' => 42100000.0,
+                        'lifetime_cash_grants' => 150000000.0,
+                        'outstanding_loan_principal' => 25000000.0,
+                        'payroll' => [
+                            'active' => true,
+                            'enrolled' => true,
+                            'grade' => 'Officer',
+                            'weekly_amount' => 7000000.0,
+                            'daily_amount' => 1000000.0,
+                            'paid_last_30_days' => 30000000.0,
+                        ],
+                    ],
+                    'readiness' => [
+                        'status' => 'action_needed',
+                        'score' => 86.0,
+                        'resources_met' => false,
+                        'units_met' => true,
+                        'tier_city_count' => 20,
+                        'snapshot_at' => '2026-12-17T12:00:11+00:00',
+                        'resources' => [
+                            'money' => ['have' => 52000000.0, 'required' => 42000000.0, 'weight' => 30.0, 'progress' => 1.0, 'met' => true],
+                            'steel' => ['have' => 21000.0, 'required' => 42000.0, 'weight' => 15.0, 'progress' => 0.5, 'met' => false],
+                        ],
+                        'units' => [
+                            'soldiers' => ['have' => 315000, 'required' => 315000, 'met' => true],
+                            'tanks' => ['have' => 26250, 'required' => 26250, 'met' => true],
+                        ],
+                    ],
+                    'attention' => [
+                        'count' => 1,
+                        'items' => [[
+                            'id' => 'readiness-requirements',
+                            'urgency' => 75,
+                            'intent' => 'warning',
+                            'label' => 'Action needed',
+                            'title' => 'Bring readiness up to the current target',
+                            'description' => 'One or more military-unit or resource-stockpile requirements are below the current city-tier target.',
+                            'action' => 'Review requirements',
+                            'url' => 'https://nexus.example/user/dashboard#readiness-detail',
+                            'external' => false,
+                            'updated_at' => '2026-12-17T12:00:11+00:00',
+                        ]],
+                    ],
+                    'inactivity_exceptions' => [[
+                        'category' => 'Vacation',
+                        'reason' => 'Approved leave until the new year.',
+                        'starts_at' => '2026-12-15T00:00:00+00:00',
+                        'ends_at' => '2027-01-02T00:00:00+00:00',
+                        'timezone' => 'UTC',
+                        'paused_actions' => ['In-game inactivity messages', 'Automatic account disabling'],
+                    ]],
+                ],
+            ],
+            'errors' => [
+                '403' => 'Your account is not linked to a nation.',
+                '404' => 'Your linked nation has not been synced from the game yet.',
+            ],
+            'notes' => [
+                '`finance.lifetime_cash_grants` and `finance.outstanding_loan_principal` are `null` when the records could not be loaded; treat that as unknown, not zero.',
+                '`readiness.status` is `awaiting_sync` until the first nation snapshot arrives, then `requirements_met` or `action_needed`. `readiness.resources` (keyed by resource: money, steel, aluminum, munitions, gasoline, uranium, food) and `readiness.units` (keyed by unit: soldiers, tanks, aircraft, ships, missiles, nukes, spies) are empty objects when there is no snapshot or no tier for your city count.',
+                '`attention.items` is sorted most urgent first. `id` is one of `overdue-loans`, `audit-remediation`, `readiness-sync`, `readiness-stale`, `readiness-requirements`, `pending-requests`; `intent` is `failure`, `warning` or `pending`. `url` is the website page that resolves the item (`external` is true when it points at Politics & War).',
+                'Payroll figures are `null` when you are not enrolled. Recent transactions and trend charts from the dashboard page are not included: use the accounts endpoints for transactions.',
+            ],
         ],
         'api.v1.user' => [
             'summary' => 'Get your user (older format)',

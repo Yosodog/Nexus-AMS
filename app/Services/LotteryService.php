@@ -10,6 +10,7 @@ use App\Models\LotteryTicket;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,59 @@ class LotteryService
         $startsAt = $now->startOfWeek(CarbonInterface::SUNDAY)->startOfDay();
 
         return $this->drawingStartingAt($startsAt);
+    }
+
+    /**
+     * The tickets a user holds in a drawing, newest first, with the account that paid for each.
+     *
+     * @return Builder<LotteryTicket>
+     */
+    public function memberTicketsQuery(User $user, LotteryDrawing $drawing): Builder
+    {
+        return LotteryTicket::query()
+            ->where('lottery_drawing_id', $drawing->id)
+            ->where('user_id', $user->id)
+            ->with('account')
+            ->latest();
+    }
+
+    public function nationTicketCount(LotteryDrawing $drawing, ?int $nationId): int
+    {
+        return LotteryTicket::query()
+            ->where('lottery_drawing_id', $drawing->id)
+            ->where('nation_id', $nationId)
+            ->count();
+    }
+
+    /**
+     * How many ticket codes are still unassigned in a drawing.
+     */
+    public function remainingTicketCount(LotteryDrawing $drawing): int
+    {
+        return max(0, LotteryRandomizer::CODE_SPACE_SIZE - $drawing->next_ticket_sequence);
+    }
+
+    /**
+     * How many more tickets the user's nation may buy in a drawing.
+     */
+    public function remainingNationTicketCount(LotteryDrawing $drawing, ?int $nationId): int
+    {
+        return max(0, $drawing->max_tickets_per_nation - $this->nationTicketCount($drawing, $nationId));
+    }
+
+    /**
+     * The most recently drawn drawings with their winners.
+     *
+     * @return EloquentCollection<int, LotteryDrawing>
+     */
+    public function recentDrawnDrawings(int $limit = 10): EloquentCollection
+    {
+        return LotteryDrawing::query()
+            ->where('status', LotteryDrawing::STATUS_DRAWN)
+            ->with(['winningTicket.user.nation', 'winningTicket.account'])
+            ->latest('ends_at')
+            ->limit($limit)
+            ->get();
     }
 
     private function drawingStartingAt(CarbonImmutable $startsAt): LotteryDrawing

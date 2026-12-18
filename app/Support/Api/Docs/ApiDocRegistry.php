@@ -7,6 +7,7 @@ use App\Http\Middleware\Api\EnsureAnyPermission;
 use App\Http\Middleware\Api\EnsureApiIdempotency;
 use App\Http\Middleware\Api\EnsureApiScope;
 use App\Http\Middleware\Api\EnsureDangerousApiEnabled;
+use App\Http\Middleware\Api\EnsureFirstPartySession;
 use App\Http\Middleware\BlockWhenPWDown;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -71,7 +72,8 @@ class ApiDocRegistry
             }
 
             $name = (string) $route->getName();
-            $isPublic = $this->scopeFor($route) !== null || str_starts_with($name, 'api.v1.meta.');
+            $isPublic = ($this->scopeFor($route) !== null || str_starts_with($name, 'api.v1.meta.'))
+                && ! $this->isSessionOnly($route);
 
             if (! $isPublic) {
                 continue;
@@ -103,6 +105,7 @@ class ApiDocRegistry
             if (
                 str_starts_with($route->uri(), self::PREFIX.'/')
                 && $this->scopeFor($route) !== null
+                && ! $this->isSessionOnly($route)
                 && ($name === '' || str_starts_with($name, 'generated::'))
             ) {
                 $uris[] = $this->method($route).' '.$route->uri();
@@ -177,7 +180,8 @@ class ApiDocRegistry
     }
 
     /**
-     * Role permissions the route enforces. The caller needs at least one of them.
+     * Every role permission the route names, as a flat list. Use permissionRequirementsFor()
+     * to know which of them are required together.
      *
      * @return list<string>
      */
@@ -198,6 +202,40 @@ class ApiDocRegistry
         }
 
         return array_values(array_unique($permissions));
+    }
+
+    /**
+     * The same permissions as requirements: every group must be satisfied, and a group is
+     * satisfied by any one of its permissions. Each `can:` is its own group; an
+     * `api.permission:a,b` is one group of alternatives.
+     *
+     * @return list<list<string>>
+     */
+    public function permissionRequirementsFor(Route $route): array
+    {
+        $groups = [];
+
+        foreach ($this->middleware($route) as $middleware) {
+            [$class, $parameters] = array_pad(explode(':', $middleware, 2), 2, null);
+
+            if ($class === Authorize::class && $parameters !== null) {
+                $groups[] = [explode(',', $parameters)[0]];
+            }
+
+            if ($class === EnsureAnyPermission::class && $parameters !== null) {
+                $groups[] = explode(',', $parameters);
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * True for endpoints kept for the website's own pages; tokens are refused, so they are not documented.
+     */
+    public function isSessionOnly(Route $route): bool
+    {
+        return in_array(EnsureFirstPartySession::class, $this->middleware($route), true);
     }
 
     public function isStaff(Route $route): bool
@@ -236,6 +274,7 @@ class ApiDocRegistry
             'description' => (string) ($doc['description'] ?? ''),
             'scope' => $this->scopeFor($route),
             'permissions' => $this->permissionsFor($route),
+            'permission_requirements' => $this->permissionRequirementsFor($route),
             'staff' => $this->isStaff($route),
             'dangerous' => $this->isDangerous($route),
             'idempotency' => $method === 'GET' ? null : $idempotency,

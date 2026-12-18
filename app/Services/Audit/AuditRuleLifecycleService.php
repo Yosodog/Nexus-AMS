@@ -18,6 +18,26 @@ final class AuditRuleLifecycleService
     ) {}
 
     /**
+     * Create a rule from validated rule-form input.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createFromInput(array $data, User $actor): AuditRule
+    {
+        return $this->create($this->attributesFromInput($data), $actor);
+    }
+
+    /**
+     * Update a rule from validated rule-form input.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateFromInput(AuditRule $rule, array $data, User $actor): AuditRule
+    {
+        return $this->update($rule, $this->attributesFromInput($data), $actor);
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function create(array $attributes, User $actor): AuditRule
@@ -136,6 +156,26 @@ final class AuditRuleLifecycleService
 
             return $locked;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function attributesFromInput(array $data): array
+    {
+        $targetType = AuditTargetType::from($data['target_type']);
+
+        return [
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'remediation_guidance' => $data['remediation_guidance'] ?? null,
+            'admin_notes' => $data['admin_notes'] ?? null,
+            'target_type' => $targetType,
+            'priority' => $data['priority'],
+            'definition' => $this->definitions->normalize($data['definition'], $targetType),
+            'enabled' => (bool) $data['enabled'],
+        ];
     }
 
     /**

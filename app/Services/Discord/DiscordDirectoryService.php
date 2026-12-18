@@ -6,9 +6,9 @@ use App\Models\Alliance;
 use App\Models\DiscordAccount;
 use App\Models\Nation;
 use App\Models\User;
+use App\Services\GameDirectorySearch;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 
 final class DiscordDirectoryService
 {
@@ -69,23 +69,9 @@ final class DiscordDirectoryService
     /** @return list<array<string, mixed>> */
     public function searchNations(string $query): array
     {
-        $query = trim($query);
-        $escaped = addcslashes($query, '%_\\');
-
-        return Nation::query()
+        return app(GameDirectorySearch::class)->nations($query)
             ->select(['id', 'nation_name', 'leader_name', 'alliance_id', 'updated_at'])
             ->with('alliance:id,name,acronym')
-            ->where(function (Builder $nationQuery) use ($query, $escaped): void {
-                if (ctype_digit($query)) {
-                    $nationQuery->orWhere('id', (int) $query);
-                }
-
-                $nationQuery
-                    ->orWhere('nation_name', 'like', "%{$escaped}%")
-                    ->orWhere('leader_name', 'like', "%{$escaped}%");
-            })
-            ->orderByRaw('CASE WHEN nation_name = ? THEN 0 WHEN leader_name = ? THEN 1 ELSE 2 END', [$query, $query])
-            ->orderBy('nation_name')
             ->limit(20)
             ->get()
             ->map(fn (Nation $nation): array => [
@@ -132,22 +118,8 @@ final class DiscordDirectoryService
     /** @return list<array<string, mixed>> */
     public function searchAlliances(string $query): array
     {
-        $query = trim($query);
-        $escaped = addcslashes($query, '%_\\');
-
-        return Alliance::query()
+        return app(GameDirectorySearch::class)->alliances($query)
             ->select(['id', 'name', 'acronym', 'rank', 'updated_at'])
-            ->where(function (Builder $allianceQuery) use ($query, $escaped): void {
-                if (ctype_digit($query)) {
-                    $allianceQuery->orWhere('id', (int) $query);
-                }
-
-                $allianceQuery
-                    ->orWhere('name', 'like', "%{$escaped}%")
-                    ->orWhere('acronym', 'like', "%{$escaped}%");
-            })
-            ->orderByRaw('CASE WHEN name = ? THEN 0 WHEN acronym = ? THEN 1 ELSE 2 END', [$query, $query])
-            ->orderBy('rank')
             ->limit(20)
             ->get()
             ->map(fn (Alliance $alliance): array => [

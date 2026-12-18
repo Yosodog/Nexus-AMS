@@ -247,6 +247,27 @@ class AutoWithdrawService
         }
     }
 
+    /**
+     * Replace a nation's auto withdraw settings. Every resource must be present.
+     *
+     * @param  array<string, array{account_id: int|string, threshold: int|string, withdraw_amount: int|string, enabled?: bool|int|string|null}>  $settings
+     */
+    public function updateNationSettings(int $nationId, array $settings): void
+    {
+        foreach (PWHelperService::resources(false) as $resource) {
+            $resourceSettings = $settings[$resource];
+
+            $this->updateSetting(
+                $nationId,
+                $resource,
+                (int) $resourceSettings['account_id'],
+                (int) $resourceSettings['threshold'],
+                (int) $resourceSettings['withdraw_amount'],
+                (bool) ($resourceSettings['enabled'] ?? false)
+            );
+        }
+    }
+
     public function updateSetting(
         int $nationId,
         string $resource,

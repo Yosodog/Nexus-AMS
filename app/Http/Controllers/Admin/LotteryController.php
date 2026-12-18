@@ -4,36 +4,24 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateLotterySettingsRequest;
-use App\Models\LotteryDrawing;
 use App\Services\AuditLogger;
-use App\Services\LotteryService;
+use App\Services\LotteryAdminService;
 use App\Services\SettingService;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class LotteryController extends Controller
 {
+    public function __construct(private readonly LotteryAdminService $lotteryAdmin) {}
+
     public function index(): View
     {
         $user = request()->user();
         abort_unless($user?->canAny(['view-lottery', 'manage-lottery']), 403);
 
-        $settings = SettingService::getLotterySettings();
-        $currentDrawing = $this->currentDrawingQuery()->first();
-        $nextContributionCents = LotteryService::jackpotContributionCents(
-            $settings['ticket_price_cents'],
-            $settings['jackpot_basis_points'],
-        );
-
         return view('admin.lottery.index', [
-            'currentDrawing' => $currentDrawing,
-            'settings' => $settings,
-            'nextTicketPrice' => $settings['ticket_price_cents'] / 100,
-            'nextJackpotPercentage' => $settings['jackpot_basis_points'] / 100,
-            'nextJackpotContribution' => $nextContributionCents / 100,
-            'nextNationSpendLimit' => ($settings['ticket_price_cents'] * $settings['max_tickets_per_nation']) / 100,
+            ...$this->lotteryAdmin->overview(),
             'canManageLottery' => $user->can('manage-lottery'),
         ]);
     }
@@ -53,7 +41,7 @@ class LotteryController extends Controller
         ];
 
         DB::transaction(function () use ($auditLogger, $previous, $updated): void {
-            $currentDrawing = $this->currentDrawingQuery()->lockForUpdate()->first();
+            $currentDrawing = $this->lotteryAdmin->currentDrawingQuery()->lockForUpdate()->first();
 
             SettingService::setLotterySettings($updated);
 
@@ -89,17 +77,5 @@ class LotteryController extends Controller
             'alert-message' => 'Lottery configuration updated.',
             'alert-type' => 'success',
         ]);
-    }
-
-    /** @return Builder<LotteryDrawing> */
-    private function currentDrawingQuery(): Builder
-    {
-        $now = now()->utc();
-
-        return LotteryDrawing::query()
-            ->where('status', LotteryDrawing::STATUS_OPEN)
-            ->where('starts_at', '<=', $now)
-            ->where('ends_at', '>', $now)
-            ->latest('starts_at');
     }
 }

@@ -131,6 +131,19 @@ final class StaffWorkQueueRegistry implements OperationsReadStore
         return $this->typeLabels($this->allowedSources($user));
     }
 
+    /**
+     * The permissions that let a user see each source. Holding any one of a source's permissions is enough.
+     *
+     * @return array<string, list<string>>
+     */
+    public function viewAbilitiesByType(): array
+    {
+        return array_map(
+            fn (StaffWorkQueueSource $source): array => $this->descriptor($source)->viewAbilities,
+            $this->sources,
+        );
+    }
+
     /** @return array<string, array<string, mixed>> */
     public function reconciliationSnapshots(?string $type = null, bool $forceRefresh = false): array
     {

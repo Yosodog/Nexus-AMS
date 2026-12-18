@@ -5,47 +5,29 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\SpyCampaignAllianceRole;
 use App\Enums\SpyOperationType;
 use App\Http\Controllers\Controller;
-use App\Jobs\GenerateSpyAssignmentsJob;
+use App\Http\Requests\Admin\SpyCampaign\StoreSpyCampaignAllianceRequest;
+use App\Http\Requests\Admin\SpyCampaign\StoreSpyCampaignRequest;
+use App\Http\Requests\Admin\SpyCampaign\StoreSpyRoundRequest;
+use App\Http\Requests\Admin\SpyCampaign\UpdateSpyCampaignRequest;
 use App\Jobs\SendSpyAssignmentsNotificationJob;
-use App\Models\SpyAssignment;
 use App\Models\SpyCampaign;
 use App\Models\SpyCampaignAlliance;
 use App\Models\SpyRound;
 use App\Services\Spy\SpyCampaignService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
 class SpyCampaignController extends Controller
 {
-    public function index(): View
+    public function index(SpyCampaignService $service): View
     {
         $this->authorize('view-spies');
 
-        $campaigns = SpyCampaign::query()
-            ->withCount(['rounds', 'assignments', 'alliances'])
-            ->with(['rounds.assignments'])
-            ->latest()
-            ->get();
+        $campaigns = $service->listQuery()->get();
 
-        $stats = $campaigns->map(function (SpyCampaign $campaign) {
-            $latestRound = $campaign->rounds->sortByDesc('round_number')->first();
-            $avgOdds = $latestRound?->assignments->avg('calculated_odds') ?? 0;
-            $highImpactRatio = $latestRound?->assignments
-                ->where('expected_impact', '>', 100)
-                ->count() ?? 0;
-
-            return [
-                'id' => $campaign->id,
-                'avg_odds' => round($avgOdds, 2),
-                'total_assignments' => $campaign->assignments_count,
-                'high_impact_ratio' => $campaign->assignments_count > 0
-                    ? round(($highImpactRatio / $campaign->assignments_count) * 100, 1)
-                    : 0,
-            ];
-        });
+        $stats = $campaigns->map(fn (SpyCampaign $campaign): array => $service->listStats($campaign));
 
         return view('admin.spy-campaigns.index', [
             'campaigns' => $campaigns,
@@ -54,52 +36,22 @@ class SpyCampaignController extends Controller
         ]);
     }
 
-    public function show(SpyCampaign $spyCampaign): View
+    public function show(SpyCampaign $spyCampaign, SpyCampaignService $service): View
     {
         $this->authorize('view-spies');
 
-        $spyCampaign->load([
-            'alliances.alliance',
-            'rounds.assignments.attacker',
-            'rounds.assignments.defender',
-        ]);
-
-        $latestRound = $spyCampaign->rounds->sortByDesc('round_number')->first();
-
-        $oddsDistribution = $latestRound?->assignments->pluck('calculated_odds')->values() ?? collect();
-        $impactSeries = $latestRound?->assignments->pluck('expected_impact')->values() ?? collect();
-        $slotUsage = $this->buildSlotUsage($latestRound?->assignments);
-        $topTargets = $latestRound?->assignments
-            ->sortByDesc('expected_impact')
-            ->take(10)
-            ->map(fn ($assignment) => [
-                'defender' => $assignment->defender?->leader_name,
-                'impact' => $assignment->expected_impact,
-                'odds' => $assignment->calculated_odds,
-            ]) ?? collect();
-
         return view('admin.spy-campaigns.show', [
             'campaign' => $spyCampaign,
-            'latestRound' => $latestRound,
-            'oddsDistribution' => $oddsDistribution,
-            'impactSeries' => $impactSeries,
-            'slotUsage' => $slotUsage,
-            'topTargets' => $topTargets,
+            ...$service->campaignOverview($spyCampaign),
             'opTypes' => SpyOperationType::cases(),
         ]);
     }
 
-    public function store(Request $request, SpyCampaignService $service): RedirectResponse
+    public function store(StoreSpyCampaignRequest $request, SpyCampaignService $service): RedirectResponse
     {
         $this->authorize('manage-spies');
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'settings.min_success_chance' => ['nullable', 'numeric', 'min:0', 'max:100'],
-        ]);
-
-        $campaign = $service->create($data);
+        $campaign = $service->create($request->validated());
 
         return Redirect::route('admin.spy-campaigns.show', $campaign)
             ->with('alert-type', 'success')
@@ -107,34 +59,24 @@ class SpyCampaignController extends Controller
     }
 
     public function update(
-        Request $request,
+        UpdateSpyCampaignRequest $request,
         SpyCampaign $spyCampaign,
         SpyCampaignService $service
     ): RedirectResponse {
         $this->authorize('manage-spies');
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'status' => ['required', 'string'],
-            'settings.min_success_chance' => ['nullable', 'numeric', 'min:0', 'max:100'],
-        ]);
-
-        $service->update($spyCampaign, $data);
+        $service->update($spyCampaign, $request->validated());
 
         return $this->redirectToCampaignWithTab($request, $spyCampaign)
             ->with('alert-type', 'success')
             ->with('alert-message', 'Campaign updated.');
     }
 
-    public function addAlliance(Request $request, SpyCampaign $spyCampaign, SpyCampaignService $service): RedirectResponse
+    public function addAlliance(StoreSpyCampaignAllianceRequest $request, SpyCampaign $spyCampaign, SpyCampaignService $service): RedirectResponse
     {
         $this->authorize('manage-spies');
 
-        $data = $request->validate([
-            'alliance_id' => ['required', 'exists:alliances,id'],
-            'role' => ['required', 'in:ally,enemy'],
-        ]);
+        $data = $request->validated();
 
         $service->addAlliance($spyCampaign, (int) $data['alliance_id'], SpyCampaignAllianceRole::from($data['role']));
 
@@ -162,28 +104,22 @@ class SpyCampaignController extends Controller
             ->with('alert-message', 'Alliance removed.');
     }
 
-    public function addRound(Request $request, SpyCampaign $spyCampaign, SpyCampaignService $service): RedirectResponse
+    public function addRound(StoreSpyRoundRequest $request, SpyCampaign $spyCampaign, SpyCampaignService $service): RedirectResponse
     {
         $this->authorize('manage-spies');
 
-        $data = $request->validate([
-            'op_type' => ['required', 'in:'.implode(',', SpyOperationType::values())],
-            'round_number' => ['nullable', 'integer', 'min:1'],
-            'min_success_chance' => ['nullable', 'numeric', 'min:0', 'max:100'],
-        ]);
-
-        $service->addRound($spyCampaign, $data);
+        $service->addRound($spyCampaign, $request->validated());
 
         return $this->redirectToCampaignWithTab($request, $spyCampaign)
             ->with('alert-type', 'success')
             ->with('alert-message', 'Round added.');
     }
 
-    public function generate(Request $request, SpyRound $spyRound): RedirectResponse
+    public function generate(Request $request, SpyRound $spyRound, SpyCampaignService $service): RedirectResponse
     {
         $this->authorize('manage-spies');
 
-        GenerateSpyAssignmentsJob::dispatch($spyRound->id);
+        $service->queueAssignmentGeneration($spyRound);
         $campaign = $spyRound->campaign()->firstOrFail();
 
         return $this->redirectToCampaignWithTab($request, $campaign)
@@ -207,48 +143,18 @@ class SpyCampaignController extends Controller
             ->with('alert-message', 'Notifications queued.');
     }
 
-    public function round(SpyRound $spyRound): View
+    public function round(SpyRound $spyRound, SpyCampaignService $service): View
     {
         $this->authorize('view-spies');
 
-        $spyRound->load([
-            'campaign',
-            'assignments.attacker',
-            'assignments.attacker.military',
-            'assignments.defender',
-            'assignments.defender.military',
-        ]);
-
-        $avgOdds = $spyRound->assignments->avg('calculated_odds') ?? 0;
-        $highOdds = $spyRound->assignments->where('calculated_odds', '>=', 80)->count();
-        $lowOdds = $spyRound->assignments->where('low_odds_flag', true)->count();
+        $overview = $service->roundOverview($spyRound);
 
         return view('admin.spy-campaigns.round', [
             'round' => $spyRound,
             'campaign' => $spyRound->campaign,
             'assignments' => $spyRound->assignments,
-            'avgOdds' => $avgOdds,
-            'highOdds' => $highOdds,
-            'lowOdds' => $lowOdds,
+            ...$overview,
         ]);
-    }
-
-    /**
-     * @param  Collection<int, SpyAssignment>|null  $assignments
-     */
-    protected function buildSlotUsage(?Collection $assignments): array
-    {
-        if (! $assignments) {
-            return ['attackers' => [], 'defenders' => []];
-        }
-
-        $attackers = $assignments->groupBy('attacker_nation_id')->map->count();
-        $defenders = $assignments->groupBy('defender_nation_id')->map->count();
-
-        return [
-            'attackers' => $attackers,
-            'defenders' => $defenders,
-        ];
     }
 
     protected function redirectToCampaignWithTab(Request $request, SpyCampaign $spyCampaign): RedirectResponse

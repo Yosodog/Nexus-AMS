@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Makes a write safe to retry. A repeated request with the same Idempotency-Key
- * returns the first response instead of running twice.
+ * returns the first successful response instead of running twice. Refusals are not
+ * remembered, so a caller can fix the problem and retry with the same key.
  *
  * Usage: `api.idempotent` (key optional) or `api.idempotent:required`.
  */
@@ -78,7 +79,7 @@ class EnsureApiIdempotency
 
                 $response = $next($request);
 
-                if ($response instanceof JsonResponse && $response->getStatusCode() < 500) {
+                if ($response instanceof JsonResponse && $response->isSuccessful()) {
                     Cache::put($cacheKey, [
                         'fingerprint' => $fingerprint,
                         'status' => $response->getStatusCode(),

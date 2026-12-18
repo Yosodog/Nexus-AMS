@@ -113,6 +113,7 @@ class OpenApiGenerator
             ],
             'x-scope' => $endpoint['scope'],
             'x-permissions' => $endpoint['permissions'],
+            'x-permission-requirements' => $endpoint['permission_requirements'],
             'x-staff' => $endpoint['staff'],
             'x-dangerous' => $endpoint['dangerous'],
             'x-rate-limits' => $endpoint['rate_limits'],

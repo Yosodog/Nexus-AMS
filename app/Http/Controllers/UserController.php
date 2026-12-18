@@ -8,10 +8,7 @@ use App\Rules\UniqueCanonicalUsername;
 use App\Services\AuditLogger;
 use App\Services\Discord\PrivateNotificationService;
 use App\Services\DiscordAccountService;
-use App\Services\MemberDashboardAttentionService;
-use App\Services\MemberFinanceSummaryService;
-use App\Services\MemberInactivityExceptionEvaluator;
-use App\Services\NationDashboardService;
+use App\Services\MemberDashboardService;
 use App\Services\SettingService;
 use App\Services\TrustedDeviceService;
 use App\Support\Api\ApiScopes;
@@ -344,22 +341,9 @@ class UserController extends Controller
             ->with('alert-type', 'success');
     }
 
-    public function dashboard(
-        NationDashboardService $dashboardService,
-        MemberFinanceSummaryService $financeSummaryService,
-        MemberDashboardAttentionService $attentionService,
-        MemberInactivityExceptionEvaluator $exceptionEvaluator,
-    ): View {
-        $nation = Auth::user()->nation;
-        $dashboardData = $dashboardService->getDashboardData($nation);
-
-        return view('user.dashboard', array_merge(
-            ['nation' => $nation],
-            $dashboardData,
-            $financeSummaryService->forNation($nation),
-            $attentionService->forNation($nation, $dashboardData),
-            ['memberInactivityExceptionEffects' => $exceptionEvaluator->memberVisibleEffectsForNation($nation)],
-        ));
+    public function dashboard(MemberDashboardService $dashboard): View
+    {
+        return view('user.dashboard', $dashboard->forNation(Auth::user()->nation));
     }
 
     private function prepareTokenExpiration(StoreApiTokenRequest $request): ?Carbon

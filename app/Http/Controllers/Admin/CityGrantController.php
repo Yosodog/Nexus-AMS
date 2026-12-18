@@ -10,8 +10,8 @@ use App\Http\Requests\Admin\UpdateCityGrantRequest;
 use App\Jobs\SendCityGrantRemindersJob;
 use App\Models\CityGrant;
 use App\Models\CityGrantRequest;
-use App\Services\AuditLogger;
 use App\Services\CityCostService;
+use App\Services\CityGrantProgramService;
 use App\Services\CityGrantService;
 use App\Services\CityGrantTierService;
 use App\Services\GrantRequirementService;
@@ -22,7 +22,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class CityGrantController
@@ -30,9 +29,9 @@ class CityGrantController
     use AuthorizesRequests;
 
     public function __construct(
-        private readonly AuditLogger $auditLogger,
         private readonly GrantRequirementService $grantRequirementService,
         private readonly CityGrantTierService $cityGrantTierService,
+        private readonly CityGrantProgramService $cityGrantPrograms,
     ) {}
 
     /**
@@ -49,25 +48,7 @@ class CityGrantController
             ->where('status', 'pending')
             ->get();
         $grants = CityGrant::orderBy('city_number')->get()
-            ->each(function (CityGrant $grant): void {
-                $inspection = $this->grantRequirementService->inspect($grant->requirements);
-
-                if ($inspection['errors'] !== []) {
-                    Log::warning('City grant has malformed stored requirements.', [
-                        'city_grant_id' => $grant->id,
-                        'city_number' => $grant->city_number,
-                        'errors' => $inspection['errors'],
-                    ]);
-                }
-
-                $grant->requirements = $inspection['normalized'];
-                $grant->setAttribute(
-                    'requirement_summary',
-                    $inspection['errors'] === []
-                        ? $this->grantRequirementService->summarize($inspection['normalized'])
-                        : ['Stored city grant requirements are invalid and must be re-saved.']
-                );
-            });
+            ->each(fn (CityGrant $grant): CityGrant => $this->cityGrantPrograms->inspectForStaff($grant));
         $cityCostService = app(CityCostService::class);
         $grantAmounts = $grants->mapWithKeys(
             fn (CityGrant $grant) => [$grant->id => $cityCostService->calculateGrantAmount($grant)]
@@ -169,32 +150,7 @@ class CityGrantController
      */
     public function updateCityGrant(UpdateCityGrantRequest $request, CityGrant $city_grant): RedirectResponse
     {
-        $validated = $request->validated();
-        $before = $city_grant->only(['city_number', 'grant_amount', 'enabled', 'description', 'requirements']);
-
-        // Update city grant details
-        $city_grant->update([
-            'city_number' => $validated['city_number'],
-            'grant_amount' => $validated['grant_amount'],
-            'enabled' => $validated['enabled'],
-            'description' => $validated['description'] ?? '',
-            'requirements' => $this->grantRequirementService->normalize($validated['requirements'] ?? null),
-        ]);
-
-        $after = $city_grant->fresh()->only(['city_number', 'grant_amount', 'enabled', 'description', 'requirements']);
-        $changes = $this->cityGrantTierService->changes($before, $after);
-
-        $this->auditLogger->recordAfterCommit(
-            category: 'grants',
-            action: 'city_grant_updated',
-            outcome: 'success',
-            severity: 'warning',
-            subject: $city_grant,
-            context: [
-                'changes' => $changes,
-            ],
-            message: 'City grant updated.'
-        );
+        $this->cityGrantPrograms->update($city_grant, $request->validated());
 
         return redirect()->route('admin.grants.city')->with('alert-message', 'City grant updated successfully!')->with(
             'alert-type',
@@ -207,26 +163,7 @@ class CityGrantController
      */
     public function createCityGrant(StoreCityGrantRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
-
-        // Create new city grant
-        $cityGrant = CityGrant::create([
-            'city_number' => $validated['city_number'],
-            'grant_amount' => $validated['grant_amount'],
-            'enabled' => $validated['enabled'],
-            'description' => $validated['description'] ?? '',
-            'requirements' => $this->grantRequirementService->normalize($validated['requirements'] ?? null),
-        ]);
-
-        $this->auditLogger->success(
-            category: 'grants',
-            action: 'city_grant_created',
-            subject: $cityGrant,
-            context: [
-                'data' => $cityGrant->only(['city_number', 'grant_amount', 'enabled', 'description', 'requirements']),
-            ],
-            message: 'City grant created.'
-        );
+        $this->cityGrantPrograms->create($request->validated());
 
         return redirect()->route('admin.grants.city')->with('alert-message', 'City grant created successfully!')->with(
             'alert-type',

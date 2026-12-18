@@ -5,9 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\UserErrorException;
 use App\Http\Requests\SellMarketRequest;
 use App\Models\Account;
-use App\Models\MarketTransaction;
 use App\Services\AccountService;
-use App\Services\AllianceMembershipService;
 use App\Services\MarketService;
 use App\Services\PWHelperService;
 use Exception;
@@ -18,11 +16,11 @@ use Illuminate\View\View;
 
 class MarketController extends Controller
 {
-    public function index(MarketService $marketService, AllianceMembershipService $membershipService): View
+    public function index(MarketService $marketService): View
     {
         $user = request()->user();
 
-        if (! $user || ! $membershipService->contains($user->nation?->alliance_id)) {
+        if (! $marketService->userCanViewMarket($user)) {
             abort(403);
         }
 
@@ -44,11 +42,7 @@ class MarketController extends Controller
         $resourceLabels = collect($resourceKeys)
             ->mapWithKeys(fn (string $resource): array => [$resource => str_replace('_', ' ', $resource)])
             ->all();
-        $recentTransactions = MarketTransaction::query()
-            ->where('user_id', $user->id)
-            ->latest()
-            ->limit(20)
-            ->get();
+        $recentTransactions = $marketService->recentTransactionsFor($user);
 
         return view('market.index', [
             'marketResources' => $marketResources,

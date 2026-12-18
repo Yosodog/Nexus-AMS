@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\LoanStatus;
 use App\Exceptions\UserErrorException;
+use App\Http\Requests\CreateAccountRequest;
 use App\Http\Requests\DeleteAccountRequest;
 use App\Http\Requests\TransferRequest;
+use App\Http\Requests\UpdateAutoWithdrawRequest;
 use App\Models\Account;
 use App\Models\DirectDepositEnrollment;
 use App\Models\DirectDepositLog;
@@ -20,6 +22,7 @@ use App\Services\AccountService;
 use App\Services\AutoWithdrawService;
 use App\Services\DirectDepositConfigurationResolver;
 use App\Services\DirectDepositService;
+use App\Services\Finance\MemberAccountTransferService;
 use App\Services\GrowthCircleService;
 use App\Services\LoanService;
 use App\Services\MemberTransferService;
@@ -31,10 +34,8 @@ use Closure;
 use Exception;
 use Illuminate\Container\Container;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AccountsController extends Controller
@@ -44,7 +45,8 @@ class AccountsController extends Controller
     public function __construct(
         LoanService $loanService,
         protected AutoWithdrawService $autoWithdrawService,
-        protected MemberTransferService $memberTransferService
+        protected MemberTransferService $memberTransferService,
+        protected MemberAccountTransferService $accountTransferService
     ) {
         $this->loanService = $loanService;
     }
@@ -141,83 +143,17 @@ class AccountsController extends Controller
         }
 
         // Regular transfer logic
-        $transfer = [];
-
-        foreach (PWHelperService::resources() as $resource) {
-            $transfer[$resource] = $request->input($resource) ?? 0;
-        }
-
         try {
-            // Get the source account and validate ownership
-            $fromAccount = Account::findOrFail($request->input('from'));
-            if ($fromAccount->nation_id !== Auth::user()->nation_id) {
-                throw ValidationException::withMessages([
-                    'from' => ['You do not own the source account.'],
-                ]);
-            }
-
-            // Validate resource amounts don't exceed available balance
-            foreach ($transfer as $resource => $amount) {
-                if ($amount > $fromAccount->{$resource}) {
-                    throw ValidationException::withMessages([
-                        $resource => [
-                            "Insufficient {$resource} in source account. Available: ".number_format(
-                                $fromAccount->{$resource},
-                                2
-                            ),
-                        ],
-                    ]);
-                }
-            }
-
-            // If transferring to another account or member
-            if ($request->input('to') !== 'nation') {
-                $toAccountId = (int) $request->input('to');
-                $toAccount = Account::findOrFail($toAccountId);
-
-                if ($fromAccount->id === $toAccount->id) {
-                    throw ValidationException::withMessages([
-                        'to' => ['Cannot transfer resources to the same account.'],
-                    ]);
-                }
-
-                if ($toAccount->nation_id === Auth::user()->nation_id) {
-                    AccountService::transferToAccount(
-                        $request->input('from'),
-                        $toAccountId,
-                        $transfer
-                    );
-                } else {
-                    $this->memberTransferService->requestTransfer(
-                        Auth::user(),
-                        (int) $request->input('from'),
-                        $toAccountId,
-                        $transfer
-                    );
-
-                    return redirect()->back()->with([
-                        'alert-message' => 'Transfer request sent. Awaiting recipient approval.',
-                        'alert-type' => 'info',
-                    ]);
-                }
-            } else {
-                $transaction = AccountService::transferToNation(
-                    $request->input('from'),
-                    Auth::user()->nation_id,
-                    $transfer
-                );
-
-                if ($transaction->requires_admin_approval) {
-                    return redirect()->back()->with([
-                        'alert-message' => 'That withdrawal was over the limit. It will be processed once approved by an admin.',
-                        'alert-type' => 'info',
-                    ]);
-                }
-            }
+            $result = $this->accountTransferService->transfer(
+                Auth::user(),
+                (int) $request->input('from'),
+                $request->input('to'),
+                $request->only(PWHelperService::resources())
+            );
 
             return redirect()->back()->with([
-                'alert-message' => 'Transfer successful!',
-                'alert-type' => 'success',
+                'alert-message' => $result->message,
+                'alert-type' => $result->alertType,
             ]);
         } catch (ValidationException $e) {
             return redirect()->back()->withErrors($e->errors())->with('alert-type', 'error');
@@ -270,20 +206,8 @@ class AccountsController extends Controller
     /**
      * @return mixed
      */
-    public function create(Request $request)
+    public function create(CreateAccountRequest $request)
     {
-        $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('accounts')->where(function ($query) {
-                    return $query->where('nation_id', Auth::user()->nation_id)
-                        ->whereNull('deleted_at');
-                }),
-            ],
-        ]);
-
         AccountService::createAccount(
             Auth::user()->nation_id,
             $request->input('name')
@@ -318,40 +242,12 @@ class AccountsController extends Controller
             ->with('success', 'Account deleted!');
     }
 
-    public function updateAutoWithdraw(Request $request): RedirectResponse
+    public function updateAutoWithdraw(UpdateAutoWithdrawRequest $request): RedirectResponse
     {
-        $nationId = Auth::user()->nation_id;
-        $resources = PWHelperService::resources(false);
-
-        $rules = [
-            'settings' => ['required', 'array'],
-        ];
-
-        foreach ($resources as $resource) {
-            $rules["settings.{$resource}.account_id"] = [
-                'required',
-                'integer',
-                Rule::exists('accounts', 'id')->where('nation_id', $nationId),
-            ];
-            $rules["settings.{$resource}.threshold"] = ['required', 'integer', 'min:0'];
-            $rules["settings.{$resource}.withdraw_amount"] = ['required', 'integer', 'min:0'];
-            $rules["settings.{$resource}.enabled"] = ['nullable', 'boolean'];
-        }
-
-        $validated = $request->validate($rules);
-
-        foreach ($resources as $resource) {
-            $resourceSettings = $validated['settings'][$resource];
-
-            $this->autoWithdrawService->updateSetting(
-                $nationId,
-                $resource,
-                (int) $resourceSettings['account_id'],
-                (int) $resourceSettings['threshold'],
-                (int) $resourceSettings['withdraw_amount'],
-                (bool) ($resourceSettings['enabled'] ?? false)
-            );
-        }
+        $this->autoWithdrawService->updateNationSettings(
+            Auth::user()->nation_id,
+            $request->validated('settings')
+        );
 
         return redirect()
             ->route('accounts')

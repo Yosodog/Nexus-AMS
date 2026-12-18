@@ -8,12 +8,8 @@ use App\Http\Requests\Admin\Rebuilding\DenyRebuildingRequest;
 use App\Http\Requests\Admin\Rebuilding\MarkRebuildingIneligibleRequest;
 use App\Http\Requests\Admin\Rebuilding\StoreRebuildingTierRequest;
 use App\Http\Requests\Admin\Rebuilding\UpdateRebuildingTierRequest;
-use App\Models\Nation;
-use App\Models\RebuildingEstimate;
-use App\Models\RebuildingIneligibility;
 use App\Models\RebuildingRequest;
 use App\Models\RebuildingTier;
-use App\Services\AllianceMembershipService;
 use App\Services\AuditLogger;
 use App\Services\RebuildingService;
 use App\Services\SettingService;
@@ -37,122 +33,18 @@ class RebuildingController extends Controller
     {
         $this->authorize('view-rebuilding');
 
-        $cycleId = $rebuildingService->getCurrentCycleId();
-        $allianceIds = app(AllianceMembershipService::class)->getAllianceIds();
-        $pending = RebuildingRequest::query()
-            ->where('cycle_id', $cycleId)
-            ->where('status', 'pending')
-            ->with(['nation', 'account', 'tier'])
-            ->orderBy('created_at')
-            ->get();
+        $overview = $rebuildingService->staffCycleOverview();
 
         $history = RebuildingRequest::query()
-            ->where('cycle_id', $cycleId)
+            ->where('cycle_id', $overview['cycleId'])
             ->whereIn('status', ['approved', 'denied', 'expired'])
             ->with(['nation', 'account', 'tier'])
             ->latest()
             ->paginate(25);
 
-        $tiers = RebuildingTier::query()->orderBy('min_city_count')->get();
-
-        $ineligible = RebuildingIneligibility::query()
-            ->where('cycle_id', $cycleId)
-            ->with('nation')
-            ->latest()
-            ->get();
-
-        $estimateTotal = RebuildingEstimate::query()
-            ->where('cycle_id', $cycleId)
-            ->sum('estimated_amount');
-        $estimateCount = RebuildingEstimate::query()
-            ->where('cycle_id', $cycleId)
-            ->count();
-        $totalSentThisCycle = RebuildingRequest::query()
-            ->where('cycle_id', $cycleId)
-            ->where('status', 'approved')
-            ->sum('approved_amount');
-        $approvedCount = RebuildingRequest::query()
-            ->where('cycle_id', $cycleId)
-            ->where('status', 'approved')
-            ->count();
-        $deniedCount = RebuildingRequest::query()
-            ->where('cycle_id', $cycleId)
-            ->where('status', 'denied')
-            ->count();
-        $pendingCount = $pending->count();
-        $decidedCount = $approvedCount + $deniedCount;
-        $approvalRate = $decidedCount > 0 ? ($approvedCount / $decidedCount) * 100 : 0;
-        $averageApprovedPayout = $approvedCount > 0 ? ((float) $totalSentThisCycle / $approvedCount) : 0.0;
-
-        $nations = Nation::query()
-            ->whereIn('alliance_id', $allianceIds)
-            ->select(['id', 'leader_name', 'alliance_position', 'vacation_mode_turns', 'num_cities'])
-            ->orderBy('leader_name')
-            ->get();
-
-        $estimatesByNation = RebuildingEstimate::query()
-            ->where('cycle_id', $cycleId)
-            ->whereIn('nation_id', $nations->pluck('id'))
-            ->get()
-            ->keyBy('nation_id');
-
-        $latestRequestsByNation = RebuildingRequest::query()
-            ->where('cycle_id', $cycleId)
-            ->whereIn('nation_id', $nations->pluck('id'))
-            ->orderByDesc('created_at')
-            ->get()
-            ->groupBy('nation_id')
-            ->map(fn ($group) => $group->first());
-
-        $ineligibleNationIds = RebuildingIneligibility::query()
-            ->where('cycle_id', $cycleId)
-            ->pluck('nation_id')
-            ->flip();
-
-        $nationRows = $nations->map(function ($nation) use ($estimatesByNation, $latestRequestsByNation, $ineligibleNationIds) {
-            $estimate = $estimatesByNation->get($nation->id);
-            $latestRequest = $latestRequestsByNation->get($nation->id);
-            $status = $latestRequest?->status ?? 'not_applied';
-
-            return [
-                'nation_id' => $nation->id,
-                'leader_name' => $nation->leader_name,
-                'city_count' => (int) ($nation->num_cities ?? 0),
-                'estimated_amount' => (float) ($estimate?->estimated_amount ?? 0),
-                'status' => $status,
-                'is_approved' => $status === 'approved',
-                'is_applicant' => ($nation->alliance_position ?? null) === 'APPLICANT',
-                'is_vacation_mode' => (int) ($nation->vacation_mode_turns ?? 0) > 0,
-                'is_ineligible' => $ineligibleNationIds->has($nation->id),
-            ];
-        });
-
-        $applicantCount = $nationRows->where('is_applicant', true)->count();
-        $vacationCount = $nationRows->where('is_vacation_mode', true)->count();
-        $ineligibleCount = $nationRows->where('is_ineligible', true)->count();
-        $estimatedButUnsent = max(0, (float) $estimateTotal - (float) $totalSentThisCycle);
-
         return view('admin.defense.rebuilding', [
-            'cycleId' => $cycleId,
-            'enabled' => SettingService::isRebuildingEnabled(),
-            'tiers' => $tiers,
-            'pending' => $pending,
+            ...$overview,
             'history' => $history,
-            'ineligible' => $ineligible,
-            'estimateTotal' => $estimateTotal,
-            'totalSentThisCycle' => $totalSentThisCycle,
-            'estimateCount' => $estimateCount,
-            'pendingCount' => $pendingCount,
-            'approvedCount' => $approvedCount,
-            'deniedCount' => $deniedCount,
-            'approvalRate' => $approvalRate,
-            'averageApprovedPayout' => $averageApprovedPayout,
-            'applicantCount' => $applicantCount,
-            'vacationCount' => $vacationCount,
-            'ineligibleCount' => $ineligibleCount,
-            'estimatedButUnsent' => $estimatedButUnsent,
-            'lastEstimateRefreshAt' => SettingService::getRebuildingLastEstimateRefreshAt(),
-            'nationRows' => $nationRows,
         ]);
     }
 
@@ -193,11 +85,7 @@ class RebuildingController extends Controller
     {
         $this->authorize('manage-rebuilding');
 
-        RebuildingTier::query()->create([
-            ...$request->validated(),
-            'is_active' => $request->boolean('is_active'),
-            'requirements' => $request->validated('requirements', []),
-        ]);
+        RebuildingTier::query()->create($request->tierAttributes());
 
         return back()->with([
             'alert-message' => 'Rebuilding tier created.',
@@ -212,11 +100,7 @@ class RebuildingController extends Controller
     {
         $this->authorize('manage-rebuilding');
 
-        $tier->update([
-            ...$request->validated(),
-            'is_active' => $request->boolean('is_active'),
-            'requirements' => $request->validated('requirements', []),
-        ]);
+        $tier->update($request->tierAttributes());
 
         return back()->with([
             'alert-message' => 'Rebuilding tier updated.',

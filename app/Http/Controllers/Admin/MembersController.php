@@ -9,6 +9,7 @@ use App\Models\Nation;
 use App\Models\User;
 use App\Services\Admin\MemberTimeline\MemberTimelineService;
 use App\Services\AuditLogger;
+use App\Services\MemberInactivityExceptionService;
 use App\Services\MemberStatsService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -43,6 +44,7 @@ class MembersController extends Controller
         Nation $nation,
         MemberStatsService $service,
         MemberTimelineService $timelineService,
+        MemberInactivityExceptionService $exceptionService,
     ): View {
         $this->authorize('view-members');
 
@@ -51,10 +53,7 @@ class MembersController extends Controller
         $viewData = $service->getNationStats($nation, $viewer);
         $canManageMemberExceptions = $viewer->can('manage-member-exceptions');
         $memberInactivityExceptions = $canManageMemberExceptions
-            ? $nation->memberInactivityExceptions()
-                ->with(['approver:id,name', 'lastReviewer:id,name', 'revokedBy:id,name'])
-                ->orderByDesc('starts_at')
-                ->get()
+            ? $exceptionService->historyFor($nation)
             : collect();
         $viewData['canManageMemberExceptions'] = $canManageMemberExceptions;
         $viewData['memberInactivityExceptions'] = $memberInactivityExceptions;
