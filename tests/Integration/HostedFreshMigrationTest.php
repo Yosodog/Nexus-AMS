@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PDO;
 use PDOException;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Integration\Support\HostedMySqlBoundaryFixture;
 use Tests\TestCase;
 
@@ -249,6 +250,7 @@ class HostedFreshMigrationTest extends TestCase
         $this->assertTrue(Schema::hasIndex('bootstrap_redemptions', ['local_user_id']));
     }
 
+    #[Group('hosted-mysql')]
     public function test_hosted_readiness_accepts_the_privileged_world_view_contract(): void
     {
         $this->artisan('migrate:fresh', ['--drop-views' => true, '--force' => true])->assertSuccessful();

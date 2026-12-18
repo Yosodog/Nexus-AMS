@@ -148,6 +148,66 @@ jobs:
           SUBS_REDIS_TEST_URL: redis://127.0.0.1:6379/15
           TENANT_EVENTS_REDIS_ACL_ADMIN_URL: redis://127.0.0.1:6379/14
 
+  phpunit-integration-mariadb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: phpunit-fast
+    strategy:
+      fail-fast: false
+      matrix:
+        mariadb-version: ['10.6', '11.4']
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: nexus_testing
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    services:
+      mariadb:
+        image: mariadb:${{ matrix.mariadb-version }}
+        env:
+          MARIADB_DATABASE: nexus_testing
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pcntl, redis
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Prepare integration environment
+        run: cp .env.testing.example .env.testing
+
+      # The hosted runtime only runs on MySQL, so its privilege-boundary fixture is MySQL-only.
+      - name: Run integration suite on MariaDB
+        run: php artisan test --testsuite=Integration --fail-on-skipped --exclude-group=hosted-mysql
+        env:
+          SUBS_REDIS_TEST_URL: redis://127.0.0.1:6379/15
+          TENANT_EVENTS_REDIS_ACL_ADMIN_URL: redis://127.0.0.1:6379/14
+
   phpunit-hosted-mysql:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -27,7 +27,7 @@ return new class extends Migration
             $table->timestamp('attempted_at')->nullable();
             $table->timestamp('delivered_at')->nullable();
             $table->timestamp('failed_at')->nullable();
-            $table->string('discord_queue_id', 36)->nullable();
+            $table->uuid('discord_queue_id')->nullable();
             $table->string('provider_message_id', 32)->nullable();
             $table->string('failure_code', 100)->nullable();
             $table->text('failure_message')->nullable();
