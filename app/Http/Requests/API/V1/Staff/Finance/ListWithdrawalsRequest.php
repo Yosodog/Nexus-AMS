@@ -11,7 +11,7 @@ class ListWithdrawalsRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->canAny(['view-accounts', 'manage-accounts']) ?? false;
+        return $this->user()?->can('manage-accounts') ?? false;
     }
 
     /**

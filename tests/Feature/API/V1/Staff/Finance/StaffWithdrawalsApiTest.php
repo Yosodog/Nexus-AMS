@@ -47,7 +47,7 @@ class StaffWithdrawalsApiTest extends FeatureTestCase
         $sent->is_pending = false;
         $sent->sent_at = now();
         $sent->save();
-        $viewer = $this->staff(['view-accounts']);
+        $viewer = $this->staff(['manage-accounts']);
 
         $this->withApiToken($viewer, [self::READ])
             ->getJson('/api/v1/admin/withdrawals')
@@ -82,13 +82,29 @@ class StaffWithdrawalsApiTest extends FeatureTestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('status');
 
-        $this->withApiToken($this->staff(['manage-accounts']), [self::READ])
-            ->getJson('/api/v1/admin/withdrawals?status=pending')
-            ->assertOk();
         $this->withApiToken($this->staff([]), [self::READ])->getJson('/api/v1/admin/withdrawals')->assertForbidden();
         $this->withApiToken($viewer, [self::WRITE])->getJson('/api/v1/admin/withdrawals')
             ->assertForbidden()
             ->assertJsonPath('code', 'scope_missing');
+    }
+
+    public function test_the_withdrawal_queues_are_only_for_account_managers_as_on_the_dashboard(): void
+    {
+        [, , $account] = $this->memberWithAccount();
+        $this->createWithdrawal($account, requiresApproval: true);
+        $viewer = $this->staff(['view-accounts', 'view-offshores', 'view-financial-reports']);
+
+        foreach (['', '?status=pending', '?status=reconciliation', '?status=all'] as $query) {
+            $this->withApiToken($viewer, [self::READ])
+                ->getJson('/api/v1/admin/withdrawals'.$query)
+                ->assertForbidden()
+                ->assertJsonMissingPath('data');
+        }
+
+        $this->withApiToken($this->staff(['manage-accounts']), [self::READ])
+            ->getJson('/api/v1/admin/withdrawals?status=pending')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     }
 
     public function test_approving_a_withdrawal_is_guarded_as_a_dangerous_endpoint(): void

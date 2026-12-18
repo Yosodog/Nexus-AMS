@@ -40,6 +40,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         parent::setUp();
 
         $this->setUpProgramFixtures();
+        $this->allowDangerousEndpoints();
     }
 
     public function test_staff_can_list_and_read_grants(): void
@@ -259,7 +260,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         $staff = $this->createStaff(['manage-grants']);
         $headers = $this->idempotencyHeaders();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [
                 'decision_internal_note' => 'Checked by hand.',
             ], $headers)
@@ -276,7 +277,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         Notification::assertSentTo($nation, GrantNotification::class);
 
         // Retrying with the same key replays the first answer without running again.
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [
                 'decision_internal_note' => 'Checked by hand.',
             ], $headers)
@@ -285,7 +286,7 @@ class StaffGrantsApiTest extends FeatureTestCase
             ->assertJsonPath('data.status', 'approved');
 
         // A brand new request for the same application is refused.
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('code', 'not_pending');
@@ -300,12 +301,50 @@ class StaffGrantsApiTest extends FeatureTestCase
         $application = $this->createGrantApplication($this->createGrant(), $nation, $account);
         $staff = $this->createStaff(['manage-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve")
             ->assertStatus(400)
             ->assertJsonPath('code', 'idempotency_key_required');
 
         $this->assertSame('pending', $application->fresh()->status);
+        $this->assertSame(0.0, (float) $account->fresh()->money);
+    }
+
+    public function test_approving_is_dangerous_and_denying_is_not(): void
+    {
+        [, $nation, $account] = $this->createMemberWithAccount();
+        $application = $this->createGrantApplication($this->createGrant(), $nation, $account);
+        $staff = $this->createStaff(['manage-grants']);
+        $url = "/api/v1/admin/grant-applications/{$application->id}";
+
+        $this->allowDangerousEndpoints(false);
+
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("{$url}/approve", [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'dangerous_endpoints_disabled');
+
+        $this->allowDangerousEndpoints();
+
+        $this->withApiToken($staff, ['staff-programs:write'])
+            ->postJson("{$url}/approve", [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'scope_missing')
+            ->assertJsonPath('required_scope', 'staff-finance:payouts');
+
+        $this->assertSame('pending', $application->fresh()->status);
+        $this->assertSame(1, $application->fresh()->pending_key);
+        $this->assertSame(0.0, (float) $account->fresh()->money);
+        $this->assertDatabaseCount('manual_transactions', 0);
+        Notification::assertNothingSent();
+
+        $this->allowDangerousEndpoints(false);
+
+        $this->withApiToken($staff, ['staff-programs:write'])
+            ->postJson("{$url}/deny", ['reason_code' => GrantDecisionReason::EligibilityNotMet->value])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'denied');
+
         $this->assertSame(0.0, (float) $account->fresh()->money);
     }
 
@@ -316,7 +355,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         $application = $this->createGrantApplication($this->createGrant(), $nation, $account);
         $staff = $this->createStaff(['manage-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('message', 'Grant approvals are currently paused.');
@@ -333,7 +372,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         $application = $this->createGrantApplication($this->createGrant(['is_enabled' => false]), $nation, $account);
         $staff = $this->createStaff(['manage-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('message', 'This grant is currently disabled.');
@@ -348,7 +387,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         $staff = $this->grantPermissions($staff, ['manage-grants']);
         $application = $this->createGrantApplication($this->createGrant(['money' => 90000]), $nation, $account);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
             ->assertForbidden()
             ->assertJsonPath('message', 'You cannot approve your own grant request.');
@@ -364,7 +403,7 @@ class StaffGrantsApiTest extends FeatureTestCase
 
         $staff = $this->grantPermissions($staff, ['bypass-self-restrictions']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');
@@ -379,7 +418,7 @@ class StaffGrantsApiTest extends FeatureTestCase
         $application = $this->createGrantApplication($this->createGrant(), $nation, $foreignAccount);
         $staff = $this->createStaff(['manage-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
             ->assertStatus(409)
             ->assertJsonPath('code', 'not_approved')
@@ -396,10 +435,11 @@ class StaffGrantsApiTest extends FeatureTestCase
         $staff = $this->createStaff(['manage-grants']);
         Cache::put(PWHealthService::CACHE_KEY_STATUS, false, 600);
 
-        $response = $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders());
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("/api/v1/admin/grant-applications/{$application->id}/approve", [], $this->idempotencyHeaders())
+            ->assertStatus(503)
+            ->assertJsonPath('code', 'game_api_unavailable');
 
-        $this->assertFalse($response->isSuccessful());
         $this->assertSame('pending', $application->fresh()->status);
         $this->assertSame(0.0, (float) $account->fresh()->money);
     }
@@ -456,7 +496,7 @@ class StaffGrantsApiTest extends FeatureTestCase
             ->getJson('/api/v1/admin/grants/999999')
             ->assertNotFound();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson('/api/v1/admin/grant-applications/999999/approve', [], $this->idempotencyHeaders())
             ->assertNotFound();
     }

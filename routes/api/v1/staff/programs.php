@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Route;
 | Each route carries the permission its admin page enforces. Program settings (grant approvals,
 | loan applications and interest, direct deposit and growth circle tax bracket IDs, the MMR
 | assistant, the lottery configuration) stay on the website, as do the bulk city grant and MMR tools.
+|
+| Routes that credit a member's account or change what a member owes (the three approvals,
+| loan corrections and marking a loan paid) are dangerous: they also need the site switch and
+| the staff-finance:payouts scope, and an Idempotency-Key.
 */
 
 // Grants
@@ -42,7 +46,7 @@ Route::middleware(['can:manage-grants', 'api.scope:staff-programs:write'])->grou
         ->name('grants.toggle');
     Route::post('/grant-applications/{application}/approve', [GrantApplicationController::class, 'approve'])
         ->whereNumber('application')
-        ->middleware([BlockWhenPWDown::class, 'api.idempotent:required'])
+        ->middleware([BlockWhenPWDown::class, 'api.dangerous', 'api.idempotent:required'])
         ->name('grant-applications.approve');
     Route::post('/grant-applications/{application}/deny', [GrantApplicationController::class, 'deny'])
         ->whereNumber('application')
@@ -63,7 +67,7 @@ Route::middleware(['can:manage-city-grants', 'api.scope:staff-programs:write'])-
         ->name('city-grants.update');
     Route::post('/city-grant-requests/{CityGrantRequest}/approve', [CityGrantRequestController::class, 'approve'])
         ->whereNumber('CityGrantRequest')
-        ->middleware('api.idempotent:required')
+        ->middleware(['api.dangerous', 'api.idempotent:required'])
         ->name('city-grant-requests.approve');
     Route::post('/city-grant-requests/{CityGrantRequest}/deny', [CityGrantRequestController::class, 'deny'])
         ->whereNumber('CityGrantRequest')
@@ -81,7 +85,7 @@ Route::middleware(['can:view-loans', 'api.scope:staff-programs:read'])->group(fu
 Route::middleware(['can:manage-loans', 'api.scope:staff-programs:write'])->group(function (): void {
     Route::post('/loans/{loan}/approve', [LoanController::class, 'approve'])
         ->whereNumber('loan')
-        ->middleware([BlockWhenPWDown::class, 'api.idempotent:required'])
+        ->middleware([BlockWhenPWDown::class, 'api.dangerous', 'api.idempotent:required'])
         ->name('loans.approve');
     Route::post('/loans/{loan}/deny', [LoanController::class, 'deny'])
         ->whereNumber('loan')
@@ -89,10 +93,11 @@ Route::middleware(['can:manage-loans', 'api.scope:staff-programs:write'])->group
         ->name('loans.deny');
     Route::put('/loans/{loan}', [LoanController::class, 'update'])
         ->whereNumber('loan')
+        ->middleware(['api.dangerous', 'api.idempotent:required'])
         ->name('loans.update');
     Route::post('/loans/{loan}/mark-paid', [LoanController::class, 'markPaid'])
         ->whereNumber('loan')
-        ->middleware(BlockWhenPWDown::class)
+        ->middleware([BlockWhenPWDown::class, 'api.dangerous', 'api.idempotent:required'])
         ->name('loans.mark-paid');
 });
 

@@ -31,6 +31,7 @@ class StaffLoansApiTest extends FeatureTestCase
         parent::setUp();
 
         $this->setUpProgramFixtures();
+        $this->allowDangerousEndpoints();
         SettingService::setLoanApplicationsEnabled(true);
         SettingService::setLoanPaymentsEnabled(true);
     }
@@ -137,7 +138,7 @@ class StaffLoansApiTest extends FeatureTestCase
         $staff = $this->createStaff(['manage-loans']);
         $headers = $this->idempotencyHeaders();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", self::TERMS, $headers)
             ->assertOk()
             ->assertJsonPath('data.id', $loan->id)
@@ -155,12 +156,12 @@ class StaffLoansApiTest extends FeatureTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'loan_approved', 'actor_id' => $staff->id]);
         Notification::assertSentTo($nation, LoanNotification::class);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", self::TERMS, $headers)
             ->assertOk()
             ->assertHeader('Idempotent-Replayed', 'true');
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", self::TERMS, $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['loan']);
@@ -175,7 +176,7 @@ class StaffLoansApiTest extends FeatureTestCase
         $loan = $this->createPendingLoan($nation, $account);
         $staff = $this->createStaff(['manage-loans']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", [
                 'amount' => 250000.01,
                 'interest_rate' => 101,
@@ -184,17 +185,72 @@ class StaffLoansApiTest extends FeatureTestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['amount', 'interest_rate', 'term_weeks']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['amount', 'interest_rate', 'term_weeks']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", self::TERMS)
             ->assertStatus(400)
             ->assertJsonPath('code', 'idempotency_key_required');
 
         $this->assertSame(LoanStatus::Pending, $loan->fresh()->status);
+        $this->assertSame(0.0, (float) $account->fresh()->money);
+    }
+
+    public function test_approving_correcting_and_marking_paid_are_dangerous_and_denying_is_not(): void
+    {
+        [, $nation, $account] = $this->createMemberWithAccount();
+        $pending = $this->createPendingLoan($nation, $account);
+        $active = $this->createActiveLoan($nation, $account);
+        $staff = $this->createStaff(['manage-loans']);
+        $calls = [
+            ['POST', "/api/v1/admin/loans/{$pending->id}/approve", self::TERMS],
+            ['PUT', "/api/v1/admin/loans/{$active->id}", $this->updatePayload()],
+            ['POST', "/api/v1/admin/loans/{$active->id}/mark-paid", []],
+        ];
+
+        foreach ($calls as [$method, $url, $payload]) {
+            $this->allowDangerousEndpoints(false);
+
+            $this->withApiToken($staff, $this->payoutScopes())
+                ->json($method, $url, $payload, $this->idempotencyHeaders())
+                ->assertForbidden()
+                ->assertJsonPath('code', 'dangerous_endpoints_disabled');
+
+            $this->allowDangerousEndpoints();
+
+            $this->withApiToken($staff, ['staff-programs:write'])
+                ->json($method, $url, $payload, $this->idempotencyHeaders())
+                ->assertForbidden()
+                ->assertJsonPath('code', 'scope_missing')
+                ->assertJsonPath('required_scope', 'staff-finance:payouts');
+
+            $this->withApiToken($staff, $this->payoutScopes())
+                ->json($method, $url, $payload)
+                ->assertStatus(400)
+                ->assertJsonPath('code', 'idempotency_key_required');
+        }
+
+        $this->assertSame(LoanStatus::Pending, $pending->fresh()->status);
+        $this->assertSame(1, $pending->fresh()->pending_key);
+        $this->assertSame(LoanStatus::Approved, $active->fresh()->status);
+        $this->assertSame(250000.0, (float) $active->fresh()->amount);
+        $this->assertSame(250000.0, (float) $active->fresh()->remaining_balance);
+        $this->assertSame(5.0, (float) $active->fresh()->interest_rate);
+        $this->assertSame(0.0, (float) $account->fresh()->money);
+        $this->assertDatabaseCount('manual_transactions', 0);
+        $this->assertDatabaseCount('audit_logs', 0);
+        Notification::assertNothingSent();
+
+        $this->allowDangerousEndpoints(false);
+
+        $this->withApiToken($staff, ['staff-programs:write'])
+            ->postJson("/api/v1/admin/loans/{$pending->id}/deny")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'denied');
+
         $this->assertSame(0.0, (float) $account->fresh()->money);
     }
 
@@ -209,7 +265,7 @@ class StaffLoansApiTest extends FeatureTestCase
         ]));
         $this->app->instance(AuthoritativeNationMembershipService::class, $membership);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$loan->id}/approve", self::TERMS, $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['alliance']);
@@ -225,7 +281,7 @@ class StaffLoansApiTest extends FeatureTestCase
         $pending = $this->createPendingLoan($nation, $account);
         $active = $this->createActiveLoan($nation, $account);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$pending->id}/approve", self::TERMS, $this->idempotencyHeaders())
             ->assertForbidden()
             ->assertJsonPath('message', 'You cannot approve your own loan request.');
@@ -234,12 +290,12 @@ class StaffLoansApiTest extends FeatureTestCase
             ->postJson("/api/v1/admin/loans/{$pending->id}/deny")
             ->assertForbidden();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->putJson("/api/v1/admin/loans/{$active->id}", $this->updatePayload())
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->putJson("/api/v1/admin/loans/{$active->id}", $this->updatePayload(), $this->idempotencyHeaders())
             ->assertForbidden();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson("/api/v1/admin/loans/{$active->id}/mark-paid")
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("/api/v1/admin/loans/{$active->id}/mark-paid", [], $this->idempotencyHeaders())
             ->assertForbidden();
 
         $this->assertSame(LoanStatus::Pending, $pending->fresh()->status);
@@ -249,7 +305,7 @@ class StaffLoansApiTest extends FeatureTestCase
 
         $staff = $this->grantPermissions($staff, ['bypass-self-restrictions']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/loans/{$pending->id}/approve", self::TERMS, $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');
@@ -283,8 +339,8 @@ class StaffLoansApiTest extends FeatureTestCase
         $staff = $this->createStaff(['manage-loans']);
         $payload = $this->updatePayload();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->putJson("/api/v1/admin/loans/{$loan->id}", $payload)
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->putJson("/api/v1/admin/loans/{$loan->id}", $payload, $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.amount', 200000.25)
             ->assertJsonPath('data.interest_rate', 5.25)
@@ -296,8 +352,8 @@ class StaffLoansApiTest extends FeatureTestCase
         $this->assertGreaterThan(0, (float) $loan->scheduled_weekly_payment);
         $this->assertDatabaseHas('audit_logs', ['action' => 'loan_updated', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->putJson("/api/v1/admin/loans/{$loan->id}", [...$payload, 'remaining_balance' => 999999, 'next_due_date' => now()->subDay()->toDateString()])
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->putJson("/api/v1/admin/loans/{$loan->id}", [...$payload, 'remaining_balance' => 999999, 'next_due_date' => now()->subDay()->toDateString()], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['remaining_balance', 'next_due_date']);
     }
@@ -316,8 +372,8 @@ class StaffLoansApiTest extends FeatureTestCase
         ]);
         $staff = $this->createStaff(['manage-loans']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->putJson("/api/v1/admin/loans/{$loan->id}", $this->updatePayload())
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->putJson("/api/v1/admin/loans/{$loan->id}", $this->updatePayload(), $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['loan']);
 
@@ -331,8 +387,8 @@ class StaffLoansApiTest extends FeatureTestCase
         $pending = $this->createPendingLoan($nation, $account);
         $staff = $this->createStaff(['manage-loans']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson("/api/v1/admin/loans/{$loan->id}/mark-paid")
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("/api/v1/admin/loans/{$loan->id}/mark-paid", [], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.status', 'paid')
             ->assertJsonPath('data.remaining_balance', 0);
@@ -340,13 +396,13 @@ class StaffLoansApiTest extends FeatureTestCase
         $this->assertSame(0.0, (float) $account->fresh()->money);
         $this->assertDatabaseHas('audit_logs', ['action' => 'loan_marked_paid', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson("/api/v1/admin/loans/{$loan->id}/mark-paid")
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("/api/v1/admin/loans/{$loan->id}/mark-paid", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('code', 'already_paid');
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson("/api/v1/admin/loans/{$pending->id}/mark-paid")
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("/api/v1/admin/loans/{$pending->id}/mark-paid", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['loan']);
 

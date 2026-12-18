@@ -62,7 +62,7 @@ return (static function (): array {
         'title' => 'Finance reports and payroll',
         'audience' => 'staff',
         'order' => 74,
-        'summary' => 'Read the tax dashboard and the alliance finance ledger, and manage payroll grades and the nations on payroll.',
+        'summary' => 'Read the tax dashboard and the alliance finance ledger, and manage payroll grades and the nations on payroll. Payroll changes decide who the daily payroll run pays and how much, so they count as dangerous endpoints.',
         'endpoints' => [
             'api.v1.staff.taxes.show' => [
                 'summary' => 'Get the tax dashboard',
@@ -167,6 +167,7 @@ return (static function (): array {
                 'notes' => [
                     'The totals count only active members on an enabled grade.',
                     'Payroll runs once a day and credits `daily_amount` to the member\'s first unfrozen account.',
+                    'Reading payroll is not dangerous. Every change to a grade or a member is, because the next payroll run pays out whatever the lists say.',
                 ],
             ],
             'api.v1.staff.payroll.grades.store' => [
@@ -174,7 +175,10 @@ return (static function (): array {
                 'body' => $gradeBody,
                 'response' => ['data' => $grade],
                 'errors' => ['422' => 'The name is already used or the amount is negative.'],
-                'notes' => ['`is_enabled` defaults to true when creating.'],
+                'notes' => [
+                    '`is_enabled` defaults to true when creating.',
+                    'A retry with the same Idempotency-Key returns the first response and does not create a second grade.',
+                ],
             ],
             'api.v1.staff.payroll.grades.update' => [
                 'summary' => 'Update a payroll grade',

@@ -4126,7 +4126,7 @@
             "App\\Http\\Middleware\\Api\\EnsureApiTokenAccessAllowed",
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "App\\Http\\Middleware\\Api\\EnsureAnyPermission:view-accounts,manage-accounts",
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-accounts",
             "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:read"
         ]
     },
@@ -4496,7 +4496,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:edit_payroll",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -4516,7 +4518,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:edit_payroll",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -4536,7 +4540,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:edit_payroll",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -4556,7 +4562,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:edit_payroll",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -4576,7 +4584,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:edit_payroll",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -4596,7 +4606,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:edit_payroll",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-finance:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -4778,6 +4790,7 @@
             "Illuminate\\Auth\\Middleware\\Authorize:manage-grants",
             "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
             "App\\Http\\Middleware\\BlockWhenPWDown",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
             "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
@@ -4900,6 +4913,7 @@
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-city-grants",
             "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
             "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
@@ -4982,6 +4996,7 @@
             "Illuminate\\Auth\\Middleware\\Authorize:manage-loans",
             "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
             "App\\Http\\Middleware\\BlockWhenPWDown",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
             "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
@@ -5023,7 +5038,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-loans",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -5044,7 +5061,9 @@
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-loans",
             "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
-            "App\\Http\\Middleware\\BlockWhenPWDown"
+            "App\\Http\\Middleware\\BlockWhenPWDown",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {

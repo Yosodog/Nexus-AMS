@@ -11,6 +11,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * A ledger row: a deposit, a transfer, a payroll payout or a withdrawal to a nation.
  *
+ * Who decided a withdrawal, why it was denied and the bank send details are only shown on the
+ * website inside the withdrawal queues, which need `manage-accounts`. Staff who can only view
+ * accounts do not get those fields here either.
+ *
  * @mixin Transaction
  */
 class TransactionResource extends JsonResource
@@ -22,6 +26,8 @@ class TransactionResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $canManage = $request->user()?->can('manage-accounts') ?? false;
+
         return [
             'id' => $this->id,
             'type' => $this->transaction_type,
@@ -42,22 +48,22 @@ class TransactionResource extends JsonResource
             'requires_admin_approval' => (bool) $this->requires_admin_approval,
             'pending_reason' => $this->pending_reason,
             'approved_at' => $this->approved_at?->toIso8601String(),
-            'approved_by' => $this->approved_by,
+            'approved_by' => $this->when($canManage, fn (): ?int => $this->approved_by),
             'denied_at' => $this->denied_at?->toIso8601String(),
-            'denied_by' => $this->denied_by,
-            'denial_reason' => $this->denial_reason,
+            'denied_by' => $this->when($canManage, fn (): ?int => $this->denied_by),
+            'denial_reason' => $this->when($canManage, fn (): ?string => $this->denial_reason),
             'refunded_at' => $this->refunded_at?->toIso8601String(),
             'sent_at' => $this->sent_at?->toIso8601String(),
-            'bank_record_id' => $this->bank_record_id,
-            'bank_attempt' => [
+            'bank_record_id' => $this->when($canManage, fn (): ?int => $this->bank_record_id),
+            'bank_attempt' => $this->when($canManage, fn (): array => [
                 'status' => $this->bank_attempt_status,
                 'count' => (int) $this->bank_attempt_count,
                 'attempted_at' => $this->bank_attempted_at?->toIso8601String(),
                 'correlation_id' => $this->bank_correlation_id,
                 'processing_since' => $this->bank_processing_at?->toIso8601String(),
-            ],
+            ]),
             'requires_reconciliation' => $this->requiresBankReconciliation(),
-            'legacy_refund_credit_status_required' => $this->hasLegacyPendingGuardAutoRefund(),
+            'legacy_refund_credit_status_required' => $this->when($canManage, fn (): bool => $this->hasLegacyPendingGuardAutoRefund()),
             'payroll_grade' => $this->whenLoaded('payrollGrade', fn (): ?array => $this->payrollGrade === null ? null : [
                 'id' => $this->payrollGrade->id,
                 'name' => $this->payrollGrade->name,

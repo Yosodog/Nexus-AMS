@@ -8,6 +8,7 @@ use App\Models\Grants;
 use App\Models\Nation;
 use App\Models\User;
 use App\Services\AuthoritativeNationMembershipService;
+use App\Services\Settings\ApiAccessSettings;
 use App\Services\SettingService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -70,6 +71,24 @@ trait BuildsProgramFixtures
         [$admin] = $this->createMemberWithAccount($nationId, admin: true);
 
         return $permissions === [] ? $admin : $this->grantPermissions($admin, $permissions);
+    }
+
+    /**
+     * Turn the site switch for dangerous API endpoints on or off.
+     */
+    protected function allowDangerousEndpoints(bool $enabled = true): void
+    {
+        app(ApiAccessSettings::class)->setDangerousEndpointsEnabled($enabled);
+    }
+
+    /**
+     * The scopes a token needs for the routes that credit accounts or change what a member owes.
+     *
+     * @return list<string>
+     */
+    protected function payoutScopes(): array
+    {
+        return ['staff-programs:write', 'staff-finance:payouts'];
     }
 
     /**

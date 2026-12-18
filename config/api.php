@@ -151,13 +151,13 @@ return [
         'staff-finance:write' => [
             'audience' => 'staff',
             'label' => 'Bank (write)',
-            'description' => 'Freeze and unfreeze accounts, deny withdrawals, refresh offshore balances, manage payroll and cancel member transfers.',
+            'description' => 'Freeze and unfreeze accounts, deny withdrawals, refresh offshore balances and cancel member transfers.',
         ],
         'staff-finance:payouts' => [
             'audience' => 'staff',
             'dangerous' => true,
-            'label' => 'Bank payouts and balance changes (dangerous)',
-            'description' => 'Approve withdrawals, send manual disbursements, add to or subtract from account balances, refund transactions, move offshore funds and approve war aid and rebuilding payouts. Only works while an administrator has enabled dangerous API endpoints.',
+            'label' => 'Payouts and balance changes (dangerous)',
+            'description' => 'Needed on top of the area\'s write scope for anything that pays out or changes what is owed: approving withdrawals, grants, city grants, loans, war aid and rebuilding, manual disbursements, balance adjustments, refunds, offshore moves, loan edits and payroll changes. Only works while an administrator has enabled dangerous API endpoints.',
         ],
         'staff-programs:read' => [
             'audience' => 'staff',
@@ -167,7 +167,7 @@ return [
         'staff-programs:write' => [
             'audience' => 'staff',
             'label' => 'Aid programs (write)',
-            'description' => 'Approve or deny grant and loan requests and manage program configuration.',
+            'description' => 'Deny grant and loan requests and manage grants, city grants, direct deposit brackets, growth circles, MMR tiers and the market. Approving a request also needs the payouts scope.',
         ],
         'staff-military:read' => [
             'audience' => 'staff',
@@ -177,7 +177,7 @@ return [
         'staff-military:write' => [
             'audience' => 'staff',
             'label' => 'Military (write)',
-            'description' => 'Manage war aid, rebuilding, raids, spy campaigns, war plans, counters and military operations.',
+            'description' => 'Manage raids, rebuilding tiers, spy campaigns and military operations, and deny war aid and rebuilding requests. Approving a request also needs the payouts scope.',
         ],
         'staff-oversight:read' => [
             'audience' => 'staff',

@@ -70,7 +70,7 @@ return (static function (): array {
                 ],
                 'errors' => ['422' => '`status` is not one of the listed values.'],
                 'notes' => [
-                    'Either `view-accounts` or `manage-accounts` is enough to read this list.',
+                    'As on the website, the approval and reconciliation queues are only for staff who hold `manage-accounts`. `view-accounts` alone is not enough.',
                     '`state` tells you what can be done next: `awaiting_approval` (approve or deny), `queued` or `sending` (the bank send is under way), `needs_reconciliation` (reconcile), `sent`, `denied`, `refunded`, `closed`.',
                     'The resources left the member\'s account when the withdrawal was requested. Denying or refunding puts them back.',
                 ],

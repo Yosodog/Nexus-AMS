@@ -121,7 +121,7 @@ return [
     'title' => 'Grants and city grants',
     'audience' => 'staff',
     'order' => 75,
-    'summary' => 'Manage grant programs and city grant tiers, and review the requests members send in. Approving a request pays the member\'s account straight away.',
+    'summary' => 'Manage grant programs and city grant tiers, and review the requests members send in. Approving a request pays the member\'s account straight away, so the two approve endpoints are dangerous endpoints; denying is not.',
     'endpoints' => [
         'api.v1.staff.grants.index' => [
             'summary' => 'List grants',
@@ -203,7 +203,7 @@ return [
             'response_status' => 200,
             'errors' => [
                 '400' => 'The Idempotency-Key header is missing.',
-                '403' => 'It is your own nation\'s application. Another reviewer must decide it unless you hold `bypass-self-restrictions`.',
+                '403' => 'Dangerous endpoints are turned off for this site (`code` is `dangerous_endpoints_disabled`), the token lacks the payouts scope (`scope_missing`), or it is your own nation\'s application: another reviewer must decide it unless you hold `bypass-self-restrictions`.',
                 '404' => 'No application has this ID.',
                 '409' => 'The application could not be approved and is now in another state (`status` says which). This happens when the chosen account no longer belongs to the applicant: the application is denied instead and nothing is paid.',
                 '422' => 'The application is not pending (`code` is `not_pending`), grant approvals are paused, the grant is disabled, or the nation is no longer an eligible alliance member. `message` says which.',
@@ -311,7 +311,7 @@ return [
             'response_status' => 200,
             'errors' => [
                 '400' => 'The Idempotency-Key header is missing.',
-                '403' => 'It is your own nation\'s request. Another reviewer must decide it unless you hold `bypass-self-restrictions`.',
+                '403' => 'Dangerous endpoints are turned off for this site (`code` is `dangerous_endpoints_disabled`), the token lacks the payouts scope (`scope_missing`), or it is your own nation\'s request: another reviewer must decide it unless you hold `bypass-self-restrictions`.',
                 '404' => 'No request has this ID.',
                 '409' => 'The request could not be approved and is now in another state (`status` says which). This happens when the chosen account no longer belongs to the nation: the request is denied instead and nothing is paid.',
                 '422' => 'The request is not pending (`code` is `not_pending`), grant approvals are paused, the tier is disabled or deleted, or the nation no longer meets the tier\'s requirements or is no longer an eligible alliance member. `message` says which.',

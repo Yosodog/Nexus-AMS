@@ -36,6 +36,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         parent::setUp();
 
         $this->setUpProgramFixtures();
+        $this->allowDangerousEndpoints();
     }
 
     public function test_staff_can_list_city_grants_with_estimates_and_pending_counts(): void
@@ -185,7 +186,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         $staff = $this->createStaff(['manage-city-grants']);
         $headers = $this->idempotencyHeaders();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $headers)
             ->assertOk()
             ->assertJsonPath('data.id', $request->id)
@@ -196,12 +197,12 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'city_grant_approved', 'actor_id' => $staff->id]);
         Notification::assertSentTo($nation, CityGrantNotification::class);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $headers)
             ->assertOk()
             ->assertHeader('Idempotent-Replayed', 'true');
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('code', 'not_pending');
@@ -217,12 +218,51 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         $request = $this->createCityGrantRequest($nation, $account, 6);
         $staff = $this->createStaff(['manage-city-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve")
             ->assertStatus(400)
             ->assertJsonPath('code', 'idempotency_key_required');
 
         $this->assertSame('pending', $request->fresh()->status);
+    }
+
+    public function test_approving_is_dangerous_and_denying_is_not(): void
+    {
+        [, $nation, $account] = $this->createMemberWithAccount();
+        $this->createCityGrant(6);
+        $request = $this->createCityGrantRequest($nation, $account, 6);
+        $staff = $this->createStaff(['manage-city-grants']);
+        $url = "/api/v1/admin/city-grant-requests/{$request->id}";
+
+        $this->allowDangerousEndpoints(false);
+
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("{$url}/approve", [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'dangerous_endpoints_disabled');
+
+        $this->allowDangerousEndpoints();
+
+        $this->withApiToken($staff, ['staff-programs:write'])
+            ->postJson("{$url}/approve", [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'scope_missing')
+            ->assertJsonPath('required_scope', 'staff-finance:payouts');
+
+        $this->assertSame('pending', $request->fresh()->status);
+        $this->assertSame(1, $request->fresh()->pending_key);
+        $this->assertSame(0.0, (float) $account->fresh()->money);
+        $this->assertDatabaseCount('manual_transactions', 0);
+        Notification::assertNothingSent();
+
+        $this->allowDangerousEndpoints(false);
+
+        $this->withApiToken($staff, ['staff-programs:write'])
+            ->postJson("{$url}/deny")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'denied');
+
+        $this->assertSame(0.0, (float) $account->fresh()->money);
     }
 
     public function test_approving_is_refused_while_approvals_are_paused_or_the_tier_is_disabled(): void
@@ -234,7 +274,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
 
         SettingService::setGrantApprovalsEnabled(false);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('message', 'Grant approvals are currently paused.');
@@ -242,7 +282,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         SettingService::setGrantApprovalsEnabled(true);
         $grant->update(['enabled' => false]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonPath('message', 'This city grant is currently disabled.');
@@ -268,7 +308,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         $request = $this->createCityGrantRequest($nation, $account, 6);
         $staff = $this->createStaff(['manage-city-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertUnprocessable();
 
@@ -283,7 +323,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         $this->createCityGrant(6);
         $request = $this->createCityGrantRequest($nation, $account, 6);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertForbidden()
             ->assertJsonPath('message', 'You cannot approve your own city grant request.');
@@ -297,7 +337,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
 
         $staff = $this->grantPermissions($staff, ['bypass-self-restrictions']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');
@@ -311,7 +351,7 @@ class StaffCityGrantsApiTest extends FeatureTestCase
         $request = $this->createCityGrantRequest($nation, $foreignAccount, 6);
         $staff = $this->createStaff(['manage-city-grants']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->postJson("/api/v1/admin/city-grant-requests/{$request->id}/approve", [], $this->idempotencyHeaders())
             ->assertStatus(409)
             ->assertJsonPath('code', 'not_approved')

@@ -130,8 +130,9 @@ class StaffProgramsAccessTest extends FeatureTestCase
         }
     }
 
-    public function test_payouts_need_an_idempotency_key_and_carry_the_admin_pages_game_api_guard(): void
+    public function test_money_routes_are_dangerous_need_an_idempotency_key_and_carry_the_admin_pages_game_api_guard(): void
     {
+        $registry = app(ApiDocRegistry::class);
         $router = app(Router::class);
         $routes = $this->programRoutes();
         $guards = [];
@@ -139,23 +140,83 @@ class StaffProgramsAccessTest extends FeatureTestCase
         foreach ($routes as $name => $route) {
             $middleware = $router->gatherRouteMiddleware($route);
             $guards[substr($name, strlen('api.v1.staff.'))] = [
-                in_array(EnsureApiIdempotency::class.':required', $middleware, true),
-                in_array(BlockWhenPWDown::class, $middleware, true),
+                'dangerous' => $registry->isDangerous($route),
+                'idempotency_key' => in_array(EnsureApiIdempotency::class.':required', $middleware, true),
+                'game_api' => in_array(BlockWhenPWDown::class, $middleware, true),
             ];
         }
 
         $expected = [
-            'grant-applications.approve' => [true, true],
-            'grant-applications.deny' => [false, true],
-            'city-grant-requests.approve' => [true, false],
-            'loans.approve' => [true, true],
-            'loans.deny' => [false, true],
-            'loans.mark-paid' => [false, true],
-            'growth-circles.enrollments.disenroll' => [false, true],
-            'growth-circles.enrollments.reapply-bracket' => [false, true],
+            'grant-applications.approve' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => true],
+            'grant-applications.deny' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
+            'city-grant-requests.approve' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
+            'loans.approve' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => true],
+            'loans.deny' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
+            'loans.update' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
+            'loans.mark-paid' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => true],
+            'growth-circles.enrollments.disenroll' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
+            'growth-circles.enrollments.reapply-bracket' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
         ];
 
-        $this->assertEquals($expected, array_filter($guards, static fn (array $guard): bool => $guard !== [false, false]));
+        $this->assertEquals($expected, array_filter($guards, static fn (array $guard): bool => in_array(true, $guard, true)));
+    }
+
+    /**
+     * The five routes that credit an account or change what a member owes.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function dangerousEndpoints(): array
+    {
+        return [
+            'grant-applications.approve' => ['POST', '/grant-applications/{application}/approve', 'manage-grants'],
+            'city-grant-requests.approve' => ['POST', '/city-grant-requests/{CityGrantRequest}/approve', 'manage-city-grants'],
+            'loans.approve' => ['POST', '/loans/{loan}/approve', 'manage-loans'],
+            'loans.update' => ['PUT', '/loans/{loan}', 'manage-loans'],
+            'loans.mark-paid' => ['POST', '/loans/{loan}/mark-paid', 'manage-loans'],
+        ];
+    }
+
+    #[DataProvider('dangerousEndpoints')]
+    public function test_dangerous_endpoint_needs_the_site_switch_the_payouts_scope_and_an_idempotency_key(
+        string $method,
+        string $path,
+        string $permission,
+    ): void {
+        [, $nation, $account] = $this->createMemberWithAccount(777010);
+        $url = '/api/v1/admin'.strtr($path, $this->existingRecordIds($nation, $account));
+        $staff = $this->createStaff([$permission], 777040);
+
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->json($method, $url, [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'dangerous_endpoints_disabled');
+
+        $this->allowDangerousEndpoints();
+
+        $this->withApiToken($staff, ['staff-programs:write'])
+            ->json($method, $url, [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'scope_missing')
+            ->assertJsonPath('required_scope', 'staff-finance:payouts');
+
+        $this->withApiToken($staff, ['staff-finance:payouts'])
+            ->json($method, $url, [], $this->idempotencyHeaders())
+            ->assertForbidden()
+            ->assertJsonPath('code', 'scope_missing')
+            ->assertJsonPath('required_scope', 'staff-programs:write');
+
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->json($method, $url)
+            ->assertStatus(400)
+            ->assertJsonPath('code', 'idempotency_key_required');
+
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('manual_transactions', 0);
+        $this->assertSame(0.0, (float) $account->fresh()->money);
+        $this->assertSame(1, Loan::query()->where('status', 'pending')->where('pending_key', 1)->count());
+        $this->assertSame(1, GrantApplication::query()->where('status', 'pending')->count());
+        $this->assertSame(1, CityGrantRequest::query()->where('status', 'pending')->count());
     }
 
     /**

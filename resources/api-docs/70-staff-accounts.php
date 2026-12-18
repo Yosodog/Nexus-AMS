@@ -121,7 +121,10 @@ return (static function (): array {
                 'path' => $accountPath,
                 'response' => ['data' => [...$account, 'stuck_withdrawals' => [$transaction]]],
                 'errors' => ['404' => 'No account with that ID, or it was deleted.'],
-                'notes' => ['The IDs in `stuck_withdrawals` are what `POST /admin/transactions/{transaction}/unstuck-refund` expects.'],
+                'notes' => [
+                    'The IDs in `stuck_withdrawals` are what `POST /admin/transactions/{transaction}/unstuck-refund` expects.',
+                    'Each stuck withdrawal has the same fields as a row of `GET /admin/accounts/{account}/transactions`, including the ones that need `manage-accounts`.',
+                ],
             ],
             'api.v1.staff.accounts.transactions.index' => [
                 'summary' => 'List an account\'s transactions',
@@ -132,6 +135,7 @@ return (static function (): array {
                 'notes' => [
                     '`state` is only set for withdrawals to a nation: `awaiting_approval`, `queued`, `sending`, `sent`, `denied`, `refunded`, `needs_reconciliation` or `closed`. It is null for every other type.',
                     'Manual balance changes are not ledger rows. Read them from `GET /admin/accounts/{account}/adjustments`.',
+                    '`approved_by`, `denied_by`, `denial_reason`, `bank_record_id`, `bank_attempt` and `legacy_refund_credit_status_required` are only included when you also hold `manage-accounts`, because the website shows who decided a withdrawal and the bank send details only in the withdrawal queues. With `view-accounts` alone those keys are absent.',
                 ],
             ],
             'api.v1.staff.accounts.adjustments.index' => [

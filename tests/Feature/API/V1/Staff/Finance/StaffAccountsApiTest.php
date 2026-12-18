@@ -190,9 +190,8 @@ class StaffAccountsApiTest extends FeatureTestCase
             ->assertJsonStructure(['data' => [[
                 'id', 'type', 'state', 'nation_id', 'nation', 'from_account_id', 'from_account', 'to_account_id',
                 'to_account', 'resources', 'note', 'is_pending', 'requires_admin_approval', 'pending_reason',
-                'approved_at', 'approved_by', 'denied_at', 'denied_by', 'denial_reason', 'refunded_at', 'sent_at',
-                'bank_record_id', 'bank_attempt', 'requires_reconciliation', 'legacy_refund_credit_status_required',
-                'payroll_grade', 'created_at',
+                'approved_at', 'denied_at', 'refunded_at', 'sent_at', 'requires_reconciliation', 'payroll_grade',
+                'created_at',
             ]]]);
 
         $this->withApiToken($viewer, [self::READ])
@@ -201,6 +200,63 @@ class StaffAccountsApiTest extends FeatureTestCase
             ->assertJsonCount(0, 'data');
 
         $this->assertNotSame($first->id, $second->id);
+    }
+
+    public function test_decision_and_bank_send_details_are_only_shown_to_account_managers(): void
+    {
+        [, , $account] = $this->memberWithAccount();
+        $approver = $this->staff([]);
+        $withdrawal = $this->createWithdrawal($account, ['money' => 10]);
+        $withdrawal->forceFill([
+            'is_pending' => false,
+            'approved_at' => now(),
+            'approved_by' => $approver->id,
+            'denied_at' => now(),
+            'denied_by' => $approver->id,
+            'denial_reason' => 'Suspected multi account',
+            'bank_record_id' => 876543,
+            'bank_attempt_status' => 'reconciled_sent',
+            'bank_attempt_count' => 2,
+            'bank_attempted_at' => now(),
+            'bank_correlation_id' => 'NXS-WD-SECRET',
+        ])->save();
+        $managerOnly = ['approved_by', 'denied_by', 'denial_reason', 'bank_record_id', 'bank_attempt', 'legacy_refund_credit_status_required'];
+        $uri = "/api/v1/admin/accounts/{$account->id}/transactions";
+
+        $viewerResponse = $this->withApiToken($this->staff(['view-accounts', 'view-offshores', 'view-financial-reports']), [self::READ])
+            ->getJson($uri)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $withdrawal->id)
+            ->assertJsonPath('data.0.state', 'denied')
+            ->assertJsonPath('data.0.resources.money', 10);
+
+        $this->assertSame([], array_values(array_intersect($managerOnly, array_keys($viewerResponse->json('data.0')))));
+        $this->assertStringNotContainsString('Suspected multi account', $viewerResponse->getContent());
+        $this->assertStringNotContainsString('NXS-WD-SECRET', $viewerResponse->getContent());
+        $this->assertStringNotContainsString('876543', $viewerResponse->getContent());
+
+        $this->withApiToken($this->staff(['view-accounts', 'manage-accounts']), [self::READ])
+            ->getJson($uri)
+            ->assertOk()
+            ->assertJsonPath('data.0.approved_by', $approver->id)
+            ->assertJsonPath('data.0.denied_by', $approver->id)
+            ->assertJsonPath('data.0.denial_reason', 'Suspected multi account')
+            ->assertJsonPath('data.0.bank_record_id', 876543)
+            ->assertJsonPath('data.0.bank_attempt.status', 'reconciled_sent')
+            ->assertJsonPath('data.0.bank_attempt.count', 2)
+            ->assertJsonPath('data.0.bank_attempt.correlation_id', 'NXS-WD-SECRET')
+            ->assertJsonPath('data.0.legacy_refund_credit_status_required', false);
+
+        $stuck = $this->createWithdrawal($this->memberWithAccount()[2]);
+        $stuck->forceFill(['bank_correlation_id' => 'NXS-WD-STUCK', 'bank_attempt_count' => 1])->save();
+
+        $detail = $this->withApiToken($this->staff(['view-accounts']), [self::READ])
+            ->getJson("/api/v1/admin/accounts/{$stuck->from_account_id}")
+            ->assertOk()
+            ->assertJsonPath('data.stuck_withdrawals.0.id', $stuck->id);
+
+        $this->assertSame([], array_values(array_intersect($managerOnly, array_keys($detail->json('data.stuck_withdrawals.0')))));
+        $this->assertStringNotContainsString('NXS-WD-STUCK', $detail->getContent());
     }
 
     public function test_freeze_and_unfreeze_change_the_account_and_write_the_same_audit_entry_as_the_website(): void

@@ -62,12 +62,14 @@ $loanPath = ['loan' => ['type' => 'integer', 'description' => 'Loan ID.', 'examp
 
 $selfRestriction = 'The loan belongs to your own nation. Another staff member must do this unless you hold `bypass-self-restrictions`.';
 
+$dangerousRefusal = 'Dangerous endpoints are turned off for this site (`code` is `dangerous_endpoints_disabled`), the token lacks the payouts scope (`scope_missing`), or the loan belongs to your own nation: another staff member must do this unless you hold `bypass-self-restrictions`.';
+
 return [
     'key' => 'staff-loans',
     'title' => 'Loans',
     'audience' => 'staff',
     'order' => 76,
-    'summary' => 'Review loan applications and service the loans being repaid. Approving a loan deposits the money into the member\'s account straight away.',
+    'summary' => 'Review loan applications and service the loans being repaid. Approving a loan deposits the money into the member\'s account straight away. Approving, correcting and marking a loan paid are dangerous endpoints; denying is not.',
     'endpoints' => [
         'api.v1.staff.loans.index' => [
             'summary' => 'List loans',
@@ -114,7 +116,7 @@ return [
             'response_status' => 200,
             'errors' => [
                 '400' => 'The Idempotency-Key header is missing.',
-                '403' => $selfRestriction,
+                '403' => $dangerousRefusal,
                 '404' => 'No loan has this ID.',
                 '422' => 'A term is invalid, the loan is not pending, the chosen account no longer belongs to the nation, or the nation is no longer an eligible alliance member. `errors` says which.',
             ],
@@ -149,11 +151,15 @@ return [
             ],
             'response' => ['data' => [...$loan, 'detail' => $detail]],
             'errors' => [
-                '403' => $selfRestriction,
+                '400' => 'The Idempotency-Key header is missing.',
+                '403' => $dangerousRefusal,
                 '404' => 'No loan has this ID.',
                 '422' => 'A field is invalid, or the loan already has payments. A loan with payment history cannot be edited: mark it paid and issue a replacement instead.',
             ],
-            'notes' => ['No money moves. This only changes what the member owes.'],
+            'notes' => [
+                'No money moves, but this changes what the member owes, so it is a dangerous endpoint.',
+                'Reuse the same Idempotency-Key when you retry after a timeout so you get the first answer back.',
+            ],
         ],
         'api.v1.staff.loans.mark-paid' => [
             'summary' => 'Mark a loan as paid',
@@ -162,11 +168,12 @@ return [
             'response' => ['data' => [...$pendingLoan, 'status' => 'paid', 'interest_rate' => 2.5, 'remaining_balance' => 0, 'approved_at' => '2026-11-26T14:02:11+00:00', 'detail' => $detail]],
             'response_status' => 200,
             'errors' => [
-                '403' => $selfRestriction,
+                '400' => 'The Idempotency-Key header is missing.',
+                '403' => $dangerousRefusal,
                 '404' => 'No loan has this ID.',
                 '422' => 'The loan is already paid (`code` is `already_paid`) or is not being repaid, for example still pending or denied.',
             ],
-            'notes' => ['No money is taken from the member. Whatever was still owed is written off, and this cannot be undone through the API.'],
+            'notes' => ['No money is taken from the member. Whatever was still owed is written off, so this is a dangerous endpoint, and it cannot be undone through the API.'],
         ],
     ],
 ];

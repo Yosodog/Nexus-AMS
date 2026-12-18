@@ -64,7 +64,7 @@ Route::post('/transactions/{transaction}/unstuck-refund', [WithdrawalController:
 
 // Withdrawals
 Route::get('/withdrawals', [WithdrawalController::class, 'index'])
-    ->middleware(['api.permission:view-accounts,manage-accounts', $read])
+    ->middleware(['can:manage-accounts', $read])
     ->name('withdrawals.index');
 Route::post('/withdrawals/{transaction}/approve', [WithdrawalController::class, 'approve'])
     ->middleware(['can:manage-accounts', ...$dangerous])
@@ -128,25 +128,25 @@ Route::get('/payroll', [PayrollController::class, 'index'])
     ->middleware(['can:view_payroll', $read])
     ->name('payroll.index');
 Route::post('/payroll/grades', [PayrollController::class, 'storeGrade'])
-    ->middleware(['can:edit_payroll', $write])
+    ->middleware(['can:edit_payroll', ...$dangerous])
     ->name('payroll.grades.store');
 Route::put('/payroll/grades/{payrollGrade}', [PayrollController::class, 'updateGrade'])
-    ->middleware(['can:edit_payroll', $write])
+    ->middleware(['can:edit_payroll', ...$dangerous])
     ->whereNumber('payrollGrade')
     ->name('payroll.grades.update');
 Route::delete('/payroll/grades/{payrollGrade}', [PayrollController::class, 'destroyGrade'])
-    ->middleware(['can:edit_payroll', $write])
+    ->middleware(['can:edit_payroll', ...$dangerous])
     ->whereNumber('payrollGrade')
     ->name('payroll.grades.destroy');
 Route::post('/payroll/members', [PayrollController::class, 'storeMember'])
-    ->middleware(['can:edit_payroll', $write])
+    ->middleware(['can:edit_payroll', ...$dangerous])
     ->name('payroll.members.store');
 Route::put('/payroll/members/{payrollMember}', [PayrollController::class, 'updateMember'])
-    ->middleware(['can:edit_payroll', $write])
+    ->middleware(['can:edit_payroll', ...$dangerous])
     ->whereNumber('payrollMember')
     ->name('payroll.members.update');
 Route::delete('/payroll/members/{payrollMember}', [PayrollController::class, 'destroyMember'])
-    ->middleware(['can:edit_payroll', $write])
+    ->middleware(['can:edit_payroll', ...$dangerous])
     ->whereNumber('payrollMember')
     ->name('payroll.members.destroy');
 
