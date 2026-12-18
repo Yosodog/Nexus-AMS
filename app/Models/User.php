@@ -58,6 +58,18 @@ class User extends Authenticatable implements PasskeyUser
     protected $with = ['roles'];
 
     /**
+     * A disabled account must not keep working API tokens.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('disabled') && $user->disabled) {
+                $user->tokens()->delete();
+            }
+        });
+    }
+
+    /**
      * @return mixed
      */
     public static function getByNationId(int $nation_id)

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use App\Services\DiscordAccountService;
 use App\Services\SettingService;
+use App\Support\Api\ApiError;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,14 @@ class DiscordVerifiedMiddleware
 
         if ($discordAccount) {
             return $next($request);
+        }
+
+        if ($request->is('api/*')) {
+            return ApiError::response(
+                'Link your Discord account before using the API.',
+                'discord_unverified',
+                Response::HTTP_FORBIDDEN,
+            );
         }
 
         return redirect()->route('discord.verify.show');

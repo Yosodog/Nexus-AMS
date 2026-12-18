@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuditRequestContext
 {
@@ -33,6 +35,17 @@ class AuditRequestContext
     public function method(): ?string
     {
         return $this->request?->method();
+    }
+
+    /**
+     * The personal access token behind the request, when one was used.
+     */
+    public function apiTokenId(): ?int
+    {
+        $user = $this->request?->user();
+        $token = $user instanceof User ? $user->currentAccessToken() : null;
+
+        return $token instanceof PersonalAccessToken ? (int) $token->getKey() : null;
     }
 
     /**

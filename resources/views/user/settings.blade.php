@@ -212,8 +212,49 @@
                                 </div>
                             </div>
 
+                            <fieldset class="space-y-3" id="token_scopes">
+                                <legend class="font-medium">What this token can do</legend>
+                                <p class="text-sm text-base-content/70">
+                                    Pick only what your tool needs. A token never has more access than your account does.
+                                </p>
+                                @error('scopes') <p class="text-sm text-error">{{ $message }}</p> @enderror
+                                @error('scopes.*') <p class="text-sm text-error">{{ $message }}</p> @enderror
+
+                                @foreach(['member' => 'Your own data', 'staff' => 'Staff tools'] as $audience => $audienceLabel)
+                                    @php
+                                        $audienceScopes = array_filter($apiScopes, fn (array $scope): bool => $scope['audience'] === $audience);
+                                    @endphp
+                                    @continue($audienceScopes === [])
+                                    <div class="rounded-box border border-base-300 p-4">
+                                        <p class="text-sm font-semibold">{{ $audienceLabel }}</p>
+                                        @if($audience === 'staff')
+                                            <p class="mt-1 text-xs text-base-content/70">
+                                                Staff scopes need two-factor authentication on your account. Each endpoint still checks your role permissions on every request.
+                                            </p>
+                                        @endif
+                                        <div class="mt-3 grid gap-3 md:grid-cols-2">
+                                            @foreach($audienceScopes as $scopeName => $scope)
+                                                <label class="flex cursor-pointer items-start gap-3">
+                                                    <input type="checkbox" name="scopes[]" value="{{ $scopeName }}"
+                                                           class="checkbox checkbox-sm mt-0.5 {{ ($scope['dangerous'] ?? false) ? 'checkbox-error' : 'checkbox-primary' }}"
+                                                           @checked(in_array($scopeName, (array) old('scopes', []), true))>
+                                                    <span>
+                                                        <span class="block text-sm font-medium">
+                                                            {{ $scope['label'] }}
+                                                            <code class="ml-1 text-xs text-base-content/60">{{ $scopeName }}</code>
+                                                        </span>
+                                                        <span class="block text-xs text-base-content/70">{{ $scope['description'] }}</span>
+                                                    </span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </fieldset>
+
                             <div class="flex flex-wrap items-center gap-3">
                                 <button class="btn btn-primary">Create token</button>
+                                <span class="text-xs text-base-content/60">Up to {{ $apiMaxTokens }} tokens per account.</span>
                             </div>
                         </form>
 
@@ -236,7 +277,20 @@
                                     <tbody>
                                         @foreach($apiTokens as $token)
                                             <tr>
-                                                <td class="font-medium">{{ $token->name }}</td>
+                                                <td>
+                                                    <span class="font-medium">{{ $token->name }}</span>
+                                                    <span class="mt-1 flex flex-wrap gap-1">
+                                                        @forelse(\App\Support\Api\ApiScopes::describeToken($token) as $tokenScope)
+                                                            @if($tokenScope === 'legacy')
+                                                                <span class="badge badge-warning badge-xs" title="Created before scopes existed. Works only on the endpoints that existed then. Create a new token to use newer endpoints.">legacy access</span>
+                                                            @else
+                                                                <span class="badge badge-ghost badge-xs font-mono">{{ $tokenScope }}</span>
+                                                            @endif
+                                                        @empty
+                                                            <span class="badge badge-ghost badge-xs">no scopes</span>
+                                                        @endforelse
+                                                    </span>
+                                                </td>
                                                 <td class="text-xs">{{ $token->created_at->diffForHumans() }}</td>
                                                 <td class="text-xs">{{ $token->last_used_at?->diffForHumans() ?? 'never' }}</td>
                                                 <td class="text-xs">{{ $token->expires_at?->format('Y-m-d') ?? 'never' }}</td>

@@ -186,6 +186,7 @@ class AuditLogger
         $requestMeta = array_filter([
             'route' => $this->requestContext->routeName(),
             'method' => $this->requestContext->method(),
+            'api_token_id' => $this->requestContext->apiTokenId(),
         ], fn ($value) => $value !== null);
 
         if ($requestMeta !== [] && ! array_key_exists('request', $context)) {

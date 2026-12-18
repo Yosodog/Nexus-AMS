@@ -52,7 +52,7 @@ class WarPlanJsonDataMinimizationTest extends TestCase
             'match_score' => 80,
         ]);
 
-        Sanctum::actingAs($this->createWarRoomManager($assignedFriendly));
+        Sanctum::actingAs($this->createWarRoomManager($assignedFriendly), ['staff-military:read']);
 
         $responses = [
             $this->getJson("/api/v1/war-plans/{$plan->id}/targets"),

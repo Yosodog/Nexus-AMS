@@ -9,6 +9,10 @@
             @include('admin.settings.partials.security-retention')
         @endcan
 
+        @can('manage-system')
+            @include('admin.settings.partials.api-access')
+        @endcan
+
         @can('edit-users')
             @include('admin.settings.partials.people')
         @endcan

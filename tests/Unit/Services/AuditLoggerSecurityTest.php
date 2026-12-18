@@ -23,6 +23,7 @@ class AuditLoggerSecurityTest extends FeatureTestCase
         $requestContext->shouldReceive('userAgent')->andReturn("Browser\tName");
         $requestContext->shouldReceive('routeName')->andReturn('admin.settings');
         $requestContext->shouldReceive('method')->andReturn('POST');
+        $requestContext->shouldReceive('apiTokenId')->andReturn(null);
         $requestContext->shouldReceive('actor')->andReturn([
             'type' => "user\n",
             'id' => $subject->id,
@@ -69,6 +70,7 @@ class AuditLoggerSecurityTest extends FeatureTestCase
         $requestContext->shouldReceive('userAgent')->andReturn(null);
         $requestContext->shouldReceive('routeName')->andReturn(null);
         $requestContext->shouldReceive('method')->andReturn(null);
+        $requestContext->shouldReceive('apiTokenId')->andReturn(null);
         $requestContext->shouldReceive('actor')->never();
 
         $logger = new AuditLogger($requestContext);

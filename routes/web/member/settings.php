@@ -33,6 +33,8 @@ Route::post('/user/settings/api-tokens/{tokenId}/revoke', [UserController::class
     'user.settings.api-tokens.revoke'
 );
 Route::get('/user/settings/api-docs', ApiDocsController::class)->name('user.settings.api-docs');
+Route::get('/user/settings/api-docs/openapi.json', [ApiDocsController::class, 'openApi'])
+    ->name('user.settings.api-docs.openapi');
 Route::get('/user/discord-bot-guide', DiscordBotGuideController::class)->name('user.discord-bot-guide');
 
 // Custom alerts and watchlists

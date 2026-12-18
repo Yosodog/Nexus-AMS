@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\BackupDestination;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RunBackupNowRequest;
+use App\Http\Requests\Admin\UpdateApiAccessSettingsRequest;
 use App\Http\Requests\Admin\UpdateAuditRetentionSettingsRequest;
 use App\Http\Requests\Admin\UpdateBackupConfigurationRequest;
 use App\Http\Requests\Admin\UpdateBackupSettingsRequest;
@@ -15,6 +16,7 @@ use App\Services\Backups\BackupConnectionChecker;
 use App\Services\Backups\BackupRunService;
 use App\Services\Backups\BackupRuntimeConfig;
 use App\Services\Backups\BackupSettings;
+use App\Services\Settings\ApiAccessSettings;
 use App\Services\Settings\SecurityRetentionSettings;
 use App\Support\BackupSchedule;
 use Illuminate\Http\RedirectResponse;
@@ -31,12 +33,13 @@ class SecurityRetentionSettingsController extends Controller
         private readonly BackupSettings $backupSettings,
         private readonly BackupRuntimeConfig $backupRuntimeConfig,
         private readonly BackupRunService $backupRuns,
+        private readonly ApiAccessSettings $apiAccess,
     ) {}
 
     public function index(Request $request): View
     {
         $user = $request->user();
-        abort_unless($user?->canAny(['view-diagnostic-info', 'edit-users']), 403);
+        abort_unless($user?->canAny(['view-diagnostic-info', 'edit-users', 'manage-system']), 403);
 
         $viewData = [];
 
@@ -62,6 +65,11 @@ class SecurityRetentionSettingsController extends Controller
         if ($user->can('edit-users')) {
             $viewData['userInactivityAutoDisableEnabled'] = $this->settings->isUserInactivityAutoDisableEnabled();
             $viewData['userInactivityAutoDisableDays'] = $this->settings->getUserInactivityAutoDisableDays();
+        }
+
+        if ($user->can('manage-system')) {
+            $viewData['apiTokenAccessMode'] = $this->apiAccess->tokenAccessMode();
+            $viewData['apiDangerousEndpointsEnabled'] = $this->apiAccess->dangerousEndpointsEnabled();
         }
 
         return view('admin.settings.security-retention', $viewData);
@@ -241,6 +249,39 @@ class SecurityRetentionSettingsController extends Controller
             'alert-message' => 'User inactivity auto-disable settings updated.',
             'alert-type' => 'success',
         ]);
+    }
+
+    public function updateApiAccess(UpdateApiAccessSettingsRequest $request): RedirectResponse
+    {
+        $previousMode = $this->apiAccess->tokenAccessMode();
+        $previousDangerous = $this->apiAccess->dangerousEndpointsEnabled();
+        $validated = $request->validated();
+        $mode = (string) $validated['api_token_access_mode'];
+        $dangerous = (bool) $validated['api_dangerous_endpoints_enabled'];
+
+        DB::transaction(function () use ($mode, $dangerous): void {
+            $this->apiAccess->setTokenAccessMode($mode);
+            $this->apiAccess->setDangerousEndpointsEnabled($dangerous);
+        });
+
+        $this->auditLogger->success(
+            category: 'settings',
+            action: 'api_access_updated',
+            context: [
+                'changes' => [
+                    'api_token_access_mode' => ['from' => $previousMode, 'to' => $mode],
+                    'api_dangerous_endpoints_enabled' => ['from' => $previousDangerous, 'to' => $dangerous],
+                ],
+            ],
+            message: 'API access settings updated.'
+        );
+
+        return redirect()
+            ->to(route('admin.settings.security-retention').'#api-access')
+            ->with([
+                'alert-message' => 'API access settings saved.',
+                'alert-type' => 'success',
+            ]);
     }
 
     private function ensureRequiredSecrets(BackupConfiguration $candidate): void

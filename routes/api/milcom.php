@@ -6,15 +6,12 @@ use App\Http\Controllers\API\Milcom\ObjectiveController as MilcomObjectiveContro
 use App\Http\Controllers\API\Milcom\OperationController as MilcomOperationController;
 use App\Http\Controllers\API\Milcom\ReadController as MilcomReadController;
 use App\Http\Controllers\API\Milcom\SettingsController as MilcomSettingsController;
-use App\Http\Middleware\AdminMiddleware;
-use App\Http\Middleware\DiscordVerifiedMiddleware;
-use App\Http\Middleware\EnsureMfaConfigured;
-use App\Http\Middleware\EnsureUserIsVerified;
 use App\Http\Middleware\RejectFederationHeldOperation;
 use App\Http\Middleware\RequireMilcomV2;
+use App\Support\Api\ApiRouteStack;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:sanctum', EnsureUserIsVerified::class, DiscordVerifiedMiddleware::class, EnsureMfaConfigured::class, AdminMiddleware::class])
+Route::middleware([...ApiRouteStack::staff(), 'api.scope:staff-military:rw'])
     ->prefix('v1/war-plans')
     ->group(function () {
         Route::get('/{plan}/targets', [WarPlanController::class, 'targetsData'])->name('api.admin.war-plans.targets');
@@ -24,12 +21,9 @@ Route::middleware(['auth:sanctum', EnsureUserIsVerified::class, DiscordVerifiedM
     });
 
 Route::middleware([
-    'auth:sanctum',
-    EnsureUserIsVerified::class,
-    DiscordVerifiedMiddleware::class,
-    EnsureMfaConfigured::class,
-    AdminMiddleware::class,
+    ...ApiRouteStack::staff(),
     'can:manage-war-room',
+    'api.scope:staff-military:rw',
     RequireMilcomV2::class,
     RejectFederationHeldOperation::class,
 ])->prefix('v1/milcom')->group(function () {

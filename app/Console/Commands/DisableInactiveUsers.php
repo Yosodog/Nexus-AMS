@@ -8,6 +8,7 @@ use App\Services\MemberInactivityExceptionEvaluator;
 use App\Services\SettingService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class DisableInactiveUsers extends Command
 {
@@ -43,7 +44,7 @@ class DisableInactiveUsers extends Command
             now(),
         );
 
-        $disabledCount = User::query()
+        $inactiveUsers = User::query()
             ->where('disabled', false)
             ->when($protectedNationIds !== [], function ($query) use ($protectedNationIds): void {
                 $query->where(function ($query) use ($protectedNationIds): void {
@@ -59,11 +60,24 @@ class DisableInactiveUsers extends Command
                         $innerQuery->whereNull('last_active_at')
                             ->where('created_at', '<=', $cutoff);
                     });
-            })
+            });
+
+        $inactiveUserIds = (clone $inactiveUsers)->pluck('id');
+
+        $disabledCount = User::query()
+            ->whereKey($inactiveUserIds)
+            ->where('disabled', false)
             ->update([
                 'disabled' => true,
                 'updated_at' => now(),
             ]);
+
+        $inactiveUserIds->chunk(500)->each(function ($userIds): void {
+            PersonalAccessToken::query()
+                ->where('tokenable_type', (new User)->getMorphClass())
+                ->whereIn('tokenable_id', $userIds)
+                ->delete();
+        });
 
         Log::info('Inactive user auto-disable completed.', [
             'disabled_count' => $disabledCount,

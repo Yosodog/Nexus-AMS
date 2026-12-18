@@ -58,6 +58,8 @@ use App\Services\StaffWorkQueue\Sources\WithdrawalWorkQueueSource;
 use App\Services\StaffWorkQueue\StaffWorkQueueRegistry;
 use App\Services\TenantCallbacks\HttpTenantCallbackTransport;
 use App\Services\TenantControl\HttpBootstrapTokenIntrospector;
+use App\Support\Api\ApiError;
+use App\Support\Api\ApiScopes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
@@ -75,6 +77,8 @@ use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController as FortifyPasswordResetLinkController;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 use Opcodes\LogViewer\Facades\LogViewer;
 
 class AppServiceProvider extends ServiceProvider
@@ -161,6 +165,40 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by('tenant-bootstrap:ip:'.$request->ip()),
                 Limit::perMinute(30)->by('tenant-bootstrap:global'),
             ];
+        });
+
+        Sanctum::authenticateAccessTokensUsing(
+            static fn (PersonalAccessToken $token, bool $isValid): bool => $isValid && ! (bool) $token->tokenable?->disabled,
+        );
+
+        RateLimiter::for('api', function (Request $request): array {
+            $user = $request->user();
+            $actor = $user?->getAuthIdentifier() ?? $request->ip();
+            $limits = (array) config('api.rate_limits');
+            $response = static fn (Request $request, array $headers) => ApiError::response(
+                'Too many requests. Wait for the number of seconds in the Retry-After header, then try again.',
+                'rate_limited',
+                429,
+            )->withHeaders($headers);
+
+            if (! ApiScopes::usesPersonalAccessToken($user)) {
+                return [
+                    Limit::perMinute((int) $limits['session_per_minute'])->by('api:session:'.$actor)->response($response),
+                ];
+            }
+
+            $rules = [
+                Limit::perMinute((int) $limits['token_per_minute'])->by('api:user:'.$actor)->response($response),
+                Limit::perMinute((int) $limits['ip_per_minute'])->by('api:ip:'.$request->ip())->response($response),
+            ];
+
+            if (! $request->isMethodSafe()) {
+                $rules[] = Limit::perMinute((int) $limits['token_writes_per_minute'])
+                    ->by('api:writes:'.$actor)
+                    ->response($response);
+            }
+
+            return $rules;
         });
 
         RateLimiter::for('account-transfers', function (Request $request) {
