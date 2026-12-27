@@ -79,6 +79,11 @@ class MilcomOperation extends Model
         return $this->hasMany(MilcomAssignmentDelivery::class, 'operation_id');
     }
 
+    public function reimbursements(): HasMany
+    {
+        return $this->hasMany(MilcomCounterReimbursement::class, 'operation_id');
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(MilcomEvent::class, 'operation_id');
@@ -87,6 +92,14 @@ class MilcomOperation extends Model
     public function federationReceivedVersions(): HasMany
     {
         return $this->hasMany(FederationReceivedVersion::class, 'imported_operation_id');
+    }
+
+    /**
+     * A counter becomes payable once staff approve its team, and stays payable after it ends.
+     */
+    public function acceptsReimbursements(): bool
+    {
+        return $this->type === OperationType::Counter && $this->approved_at !== null;
     }
 
     public function scopePlans(Builder $query): Builder

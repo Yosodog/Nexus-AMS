@@ -6741,6 +6741,38 @@
     {
         "domain": null,
         "method": "GET|HEAD",
+        "uri": "admin/milcom/counters/{operation}/reimbursements",
+        "name": "admin.milcom.counters.reimbursements.show",
+        "action": "App\\Http\\Controllers\\Admin\\MilcomCounterReimbursementController@show",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware",
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "POST",
+        "uri": "admin/milcom/counters/{operation}/reimbursements",
+        "name": "admin.milcom.counters.reimbursements.store",
+        "action": "App\\Http\\Controllers\\Admin\\MilcomCounterReimbursementController@store",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware",
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "GET|HEAD",
         "uri": "admin/milcom/archive",
         "name": "admin.milcom.archive",
         "action": "App\\Http\\Controllers\\Admin\\MilcomPageController@archive",

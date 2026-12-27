@@ -9,6 +9,7 @@
         'assignment.engaged' => 'War declared',
         'assignment.manually_set' => 'Nation added by an officer',
         'assignment.released' => 'Nation removed from the team',
+        'counter.reimbursement_paid' => 'Member reimbursed',
         'incident.countering' => 'Counter started',
         'incident.covered_by_plan' => 'Covered by an active plan',
         'objective.approved' => 'Target approved',
@@ -50,6 +51,11 @@
                 <a href="{{ route('admin.milcom.plans.show', ['operation' => $operation, 'stage' => 'stats']) }}" class="btn btn-outline">
                     <x-icon name="o-chart-bar" class="size-5" aria-hidden="true" />
                     View stats
+                </a>
+            @else
+                <a href="{{ route('admin.milcom.counters.reimbursements.show', $operation) }}" class="btn btn-outline">
+                    <x-icon name="o-banknotes" class="size-5" aria-hidden="true" />
+                    Reimbursements
                 </a>
             @endif
             @if ($operation->status === \App\Domain\Milcom\Enums\OperationStatus::Completed)

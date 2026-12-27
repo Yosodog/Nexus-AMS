@@ -299,10 +299,13 @@
                                     <h3 id="counter-target-title" class="font-semibold">Target details</h3>
                                     <p class="mt-1 text-xs nexus-text-muted">Detected <span data-milcom-field="detected_at">{{ $relativeTime(data_get($selectedIncident, 'detected_at')) }}</span></p>
                                 </div>
-                                <a href="{{ data_get($selectedIncident, 'war_url', 'https://politicsandwar.com/nation/war/timeline/war='.data_get($selectedIncident, 'war_id', '')) }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">
-                                    War timeline
-                                    <x-icon name="o-arrow-top-right-on-square" class="size-4" aria-hidden="true" />
-                                </a>
+                                <div class="flex flex-wrap justify-end gap-1">
+                                    <a href="{{ data_get($selectedIncident, 'reimbursements_url') ?? '#' }}" class="btn btn-ghost btn-sm {{ data_get($selectedIncident, 'reimbursements_url') ? '' : 'hidden' }}" data-milcom-reimbursements-link>Reimbursements</a>
+                                    <a href="{{ data_get($selectedIncident, 'war_url', 'https://politicsandwar.com/nation/war/timeline/war='.data_get($selectedIncident, 'war_id', '')) }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">
+                                        War timeline
+                                        <x-icon name="o-arrow-top-right-on-square" class="size-4" aria-hidden="true" />
+                                    </a>
+                                </div>
                             </div>
                             <dl class="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-base-300 bg-base-300">
                                 <div class="bg-base-100 p-3"><dt class="nexus-stat-label">Score</dt><dd class="mt-1 font-semibold tabular-nums" data-milcom-field="score">{{ number_format((float) data_get($aggressor, 'score', 0), 0) }}</dd></div>

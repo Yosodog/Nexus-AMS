@@ -1347,6 +1347,11 @@ if (app) {
         setField('room_name', `counter-${String(aggressor.nation_name ?? 'target').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`);
         setField('declaration_deadline', objective.deadline_at ?? 'the declaration deadline');
         setStatusField(incident.handling_state?.value ?? incident.status?.value ?? incident.status ?? 'new');
+        const reimbursementsLink = query('[data-milcom-reimbursements-link]');
+        if (reimbursementsLink) {
+            reimbursementsLink.href = incident.reimbursements_url ?? '#';
+            reimbursementsLink.classList.toggle('hidden', !incident.reimbursements_url);
+        }
         const overdueWarning = query('[data-milcom-declaration-overdue]');
         overdueWarning?.classList.toggle('hidden', !objective.declaration_overdue);
         overdueWarning?.classList.toggle('flex', Boolean(objective.declaration_overdue));

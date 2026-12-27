@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BeigeAlertController;
 use App\Http\Controllers\Admin\LegacyMilcomRedirectController;
+use App\Http\Controllers\Admin\MilcomCounterReimbursementController;
 use App\Http\Controllers\Admin\MilcomPageController;
 use App\Http\Controllers\Admin\RaidController;
 use App\Http\Controllers\Admin\RebuildingController as AdminRebuildingControllerAlias;
@@ -27,6 +28,10 @@ Route::prefix('milcom')->middleware('can:manage-war-room')->group(function () {
         ->name('admin.milcom.plans.show');
     Route::get('/counters', [MilcomPageController::class, 'counters'])
         ->name('admin.milcom.counters');
+    Route::get('/counters/{operation}/reimbursements', [MilcomCounterReimbursementController::class, 'show'])
+        ->name('admin.milcom.counters.reimbursements.show');
+    Route::post('/counters/{operation}/reimbursements', [MilcomCounterReimbursementController::class, 'store'])
+        ->name('admin.milcom.counters.reimbursements.store');
     Route::get('/archive', [MilcomPageController::class, 'archive'])
         ->name('admin.milcom.archive');
     Route::get('/archive/legacy/{type}/{id}', [MilcomPageController::class, 'legacyHistory'])

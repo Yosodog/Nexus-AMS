@@ -670,6 +670,10 @@ class MilcomQueryService
             'objective.operation',
             'objective.events' => fn ($query) => $query->latest('id')->limit(20),
         ]);
+        $counter = $incident->objective?->operation;
+        $reimbursementsUrl = $counter?->type === OperationType::Counter
+            ? route('admin.milcom.counters.reimbursements.show', $counter)
+            : null;
         $objectiveDetail = $incident->objective !== null
             ? $this->objectiveDetail($incident->objective)['objective']
             : null;
@@ -681,6 +685,7 @@ class MilcomQueryService
                 'attacked' => $this->nationRow($incident->attackedNation),
                 'objective' => $objectiveDetail,
                 'events' => $objectiveDetail['events'] ?? [],
+                'reimbursements_url' => $reimbursementsUrl,
             ],
         ];
     }
@@ -1439,6 +1444,7 @@ SQL
             'assignment.engaged' => 'War declared',
             'assignment.manually_set' => 'Nation added by an officer',
             'assignment.released' => 'Nation removed from the team',
+            'counter.reimbursement_paid' => 'Member reimbursed',
             'incident.countering' => 'Counter started',
             'incident.covered_by_plan' => 'Covered by an active plan',
             'incident.detected_monitoring_disabled' => 'Incoming war saved while monitoring was off',

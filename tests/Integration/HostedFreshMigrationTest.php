@@ -56,6 +56,8 @@ class HostedFreshMigrationTest extends TestCase
         ['member_transfers', 'to_nation_id'],
         ['member_inactivity_exceptions', 'nation_id'],
         ['milcom_assignments', 'friendly_nation_id'],
+        ['milcom_counter_reimbursement_wars', 'war_id'],
+        ['milcom_counter_reimbursements', 'nation_id'],
         ['milcom_incidents', 'aggressor_nation_id'],
         ['milcom_incidents', 'attacked_nation_id'],
         ['milcom_nation_capacity_locks', 'friendly_nation_id'],
