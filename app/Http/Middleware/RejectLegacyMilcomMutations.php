@@ -50,7 +50,6 @@ class RejectLegacyMilcomMutations
             || $request->is('admin/war-plans*')
             || $request->is('admin/war-counters*')
             || $request->is('api/v1/war-plans*')
-            || $request->is('api/v1/discord/me/wars/counter')
             || $request->is('api/v1/discord/war-counters*')
             || $request->is('api/v1/discord/war-counters/attach-channel')
             || $request->is('api/v1/discord/war-counters/archive');

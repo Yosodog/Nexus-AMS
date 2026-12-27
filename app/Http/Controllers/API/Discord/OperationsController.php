@@ -14,10 +14,10 @@ use App\Models\DiscordQueue;
 use App\Models\SpyAssignment;
 use App\Models\User;
 use App\Models\War;
-use App\Models\WarCounter;
 use App\Models\WarCounterAssignment;
 use App\Models\WarPlanAssignment;
 use App\Services\Discord\ApplicationDiscordStatusProjection;
+use App\Services\Discord\DiscordWarCounterService;
 use App\Services\RaidFinderService;
 use App\Services\WarSimulator\WarSimulatorDataService;
 use Illuminate\Http\JsonResponse;
@@ -99,35 +99,21 @@ class OperationsController extends Controller
         ])->all());
     }
 
-    public function warCounter(Request $request): JsonResponse
+    public function warCounter(Request $request, DiscordWarCounterService $counters): JsonResponse
     {
         $data = $request->validate(['nation_id' => ['required', 'integer', 'min:1']]);
-        $actor = $this->actor($request);
-        $query = WarCounter::query()
-            ->where('aggressor_nation_id', $data['nation_id'])
-            ->whereIn('status', WarCounter::openStatuses())
-            ->with(['aggressor:id,nation_name,leader_name,alliance_id', 'assignments.friendlyNation:id,nation_name,leader_name,alliance_id']);
+        $guidance = $counters->guidance($this->actor($request), (int) $data['nation_id']);
 
-        if (! $actor->hasPermission('manage-war-room')) {
-            $query->whereHas('assignments', fn ($assignment) => $assignment->where('friendly_nation_id', $actor->nation_id));
+        if ($guidance === null) {
+            return $this->discordError(
+                'counter_not_found',
+                'No accessible active counter was found for that nation.',
+                404,
+                ['user_action' => 'Check the nation ID, or run /war assignments to see your own targets. Counter suggestions need permission to view wars.'],
+            );
         }
 
-        $counter = $query->latest()->first();
-        if (! $counter) {
-            return $this->discordError('counter_not_found', 'No accessible active counter was found for that nation.', 404);
-        }
-
-        return $this->discordData([
-            'items' => [[
-                'id' => $counter->id,
-                'status' => $counter->status,
-                'type' => $counter->war_declaration_type,
-                'target' => $this->nationSummary($counter->aggressor),
-                'team_size' => $counter->team_size,
-                'assigned_nation_ids' => $counter->assignments->pluck('friendly_nation_id')->map(fn ($id) => (int) $id)->all(),
-                'deep_link_path' => route('admin.war-counters.show', ['counter' => $counter], absolute: false),
-            ]],
-        ]);
+        return $this->discordData(['items' => [$guidance]]);
     }
 
     public function warSimulation(Request $request, War $war, WarSimulatorDataService $dataService): JsonResponse
