@@ -19,7 +19,7 @@ class RouteContractTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ENHANCED_ROUTE_CONTRACT_SHA256 = '67b5ccf9e1eca690198d190ace896b72b80dbd17f33c93bdfb236daf8148959b';
+    private const ENHANCED_ROUTE_CONTRACT_SHA256 = '5dc98435d8608ead50db1860c40179e5424288521e49d94d365eac593f2d62c6';
 
     public function createApplication(): Application
     {

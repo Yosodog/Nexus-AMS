@@ -40,7 +40,7 @@ Route::prefix('milcom')->middleware('can:manage-war-room')->group(function () {
 // Old Milcom v1 links go to the archive.
 Route::get('/war-room', LegacyMilcomRedirectController::class);
 Route::get('/war-plans/{plan}/{path?}', LegacyMilcomRedirectController::class)->where('path', '.*');
-Route::get('/war-counters/{counter}', LegacyMilcomRedirectController::class)->name('admin.war-counters.show');
+Route::get('/war-counters/{counter}', LegacyMilcomRedirectController::class);
 
 // Spy Campaigns
 Route::get('/spy-campaigns', [SpyCampaignController::class, 'index'])->name('admin.spy-campaigns.index');
