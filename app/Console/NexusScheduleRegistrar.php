@@ -226,16 +226,10 @@ final readonly class NexusScheduleRegistrar
             ->withoutOverlapping(60)
             ->onOneServer();
         $schedule->command('milcom:prune-history')->dailyAt('01:45')->withoutOverlapping(60)->onOneServer();
-        if (! (bool) config('milcom.v2_enabled', false)) {
-            $schedule->command('war-counters:archive-stale')
-                ->hourly()
-                ->withoutOverlapping(55);
-        } else {
-            $schedule->job(new ReconcileMilcomLifecycleJob, 'default')
-                ->everyMinute()
-                ->withoutOverlapping(1)
-                ->onOneServer();
-        }
+        $schedule->job(new ReconcileMilcomLifecycleJob, 'default')
+            ->everyMinute()
+            ->withoutOverlapping(1)
+            ->onOneServer();
         $schedule->job(new EvaluateAlertSubscriptionsJob, 'sync')
             ->hourlyAt(25)
             ->withoutOverlapping(55)

@@ -14,14 +14,13 @@ use App\Http\Controllers\API\Discord\OffshoreController as DiscordOffshoreContro
 use App\Http\Controllers\API\Discord\OffshoreSweepIntentController as DiscordOffshoreSweepIntentController;
 use App\Http\Controllers\API\Discord\OperationsWorkItemController as DiscordOperationsWorkItemController;
 use App\Http\Controllers\API\Discord\ResourceShortfallController as DiscordResourceShortfallController;
+use App\Http\Controllers\API\Discord\RetiredMilcomController as DiscordRetiredMilcomController;
 use App\Http\Controllers\API\Discord\StatusController as DiscordStatusController;
-use App\Http\Controllers\API\Discord\WarCounterController as DiscordWarCounterController;
 use App\Http\Controllers\API\DiscordQueueController;
 use App\Http\Controllers\API\DiscordVerificationController;
 use App\Http\Controllers\API\IntelReportController as ApiIntelReportController;
 use App\Http\Middleware\EnsureDiscordInteractionCommand;
 use App\Http\Middleware\EnsureDiscordInteractionIdempotency;
-use App\Http\Middleware\RequireMilcomV2;
 use App\Http\Middleware\ResolveDiscordActor;
 use App\Http\Middleware\ValidateDiscordBotAPI;
 use App\Http\Middleware\VerifyDiscordInteraction;
@@ -108,34 +107,16 @@ Route::prefix('v1/discord')->middleware(ValidateDiscordBotAPI::class)->group(fun
             ResolveDiscordActor::class,
             EnsureDiscordInteractionCommand::class.':deny,applications.deny',
         ]);
-    Route::post('/war-counters/attach-channel', [DiscordWarCounterController::class, 'attachChannel'])
-        ->middleware([
-            VerifyDiscordInteraction::class,
-            EnsureDiscordInteractionCommand::class.':war-counters.attach-channel',
-        ]);
-    Route::post('/war-counters/archive', [DiscordWarCounterController::class, 'archive'])
-        ->middleware([
-            VerifyDiscordInteraction::class,
-            ResolveDiscordActor::class,
-            EnsureDiscordInteractionCommand::class.':archivecounter,war-counters.archive',
-            EnsureDiscordInteractionIdempotency::class,
-        ]);
-    Route::get('/war-counters/{counter}', [DiscordWarCounterController::class, 'show'])
-        ->middleware(VerifyDiscordInteraction::class.':war-counters.show');
+    Route::any('/war-counters/{path}', DiscordRetiredMilcomController::class)->where('path', '.*');
     Route::get('/milcom/objectives/{objective}', [DiscordMilcomObjectiveController::class, 'show'])
-        ->middleware([
-            RequireMilcomV2::class,
-            VerifyDiscordInteraction::class.':milcom.objectives.show',
-        ]);
+        ->middleware(VerifyDiscordInteraction::class.':milcom.objectives.show');
     Route::post('/milcom/objectives/attach-room', [DiscordMilcomObjectiveController::class, 'attachRoom'])
         ->middleware([
-            RequireMilcomV2::class,
             VerifyDiscordInteraction::class,
             EnsureDiscordInteractionCommand::class.':milcom.objectives.attach-room',
         ]);
     Route::prefix('milcom')
         ->middleware([
-            RequireMilcomV2::class,
             VerifyDiscordInteraction::class,
             ResolveDiscordActor::class,
         ])

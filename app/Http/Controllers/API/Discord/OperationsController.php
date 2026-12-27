@@ -9,13 +9,10 @@ use App\Enums\SpyRoundStatus;
 use App\Http\Controllers\API\Discord\Concerns\DiscordApiResponses;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
-use App\Models\DiscordAssignmentResponse;
 use App\Models\DiscordQueue;
 use App\Models\SpyAssignment;
 use App\Models\User;
 use App\Models\War;
-use App\Models\WarCounterAssignment;
-use App\Models\WarPlanAssignment;
 use App\Services\Discord\ApplicationDiscordStatusProjection;
 use App\Services\Discord\DiscordWarCounterService;
 use App\Services\RaidFinderService;
@@ -144,68 +141,6 @@ class OperationsController extends Controller
         ]);
     }
 
-    public function warAssignments(Request $request): JsonResponse
-    {
-        $actor = $this->actor($request);
-        $responses = DiscordAssignmentResponse::query()->where('user_id', $actor->id)->get()
-            ->keyBy(fn (DiscordAssignmentResponse $response): string => $response->assignment_type.':'.$response->assignment_id);
-
-        $plans = WarPlanAssignment::query()
-            ->where('friendly_nation_id', $actor->nation_id)
-            ->whereHas('plan', fn ($query) => $query->whereIn('status', ['planning', 'active']))
-            ->with(['plan:id,name,status,assignments_published_at', 'target.nation:id,nation_name,leader_name,alliance_id'])
-            ->latest()
-            ->get()
-            ->map(fn (WarPlanAssignment $assignment): array => $this->planAssignment($assignment, $responses->get('plan:'.$assignment->id)));
-
-        $counters = WarCounterAssignment::query()
-            ->where('friendly_nation_id', $actor->nation_id)
-            ->whereHas('counter', fn ($query) => $query->whereIn('status', ['draft', 'active']))
-            ->with(['counter.aggressor:id,nation_name,leader_name,alliance_id'])
-            ->latest()
-            ->get()
-            ->map(fn (WarCounterAssignment $assignment): array => $this->counterAssignment($assignment, $responses->get('counter:'.$assignment->id)));
-
-        return $this->discordData($plans->concat($counters)->sortByDesc('created_at')->values()->all());
-    }
-
-    public function respondToWarAssignment(Request $request, string $type, int $id): JsonResponse
-    {
-        if (! in_array($type, ['plan', 'counter'], true)) {
-            return $this->discordError('invalid_assignment_type', 'Assignment type must be plan or counter.', 422);
-        }
-
-        $data = $request->validate([
-            'response' => ['required', Rule::in(['acknowledged', 'unavailable'])],
-            'reason' => ['nullable', 'string', 'max:500', Rule::requiredIf($request->input('response') === 'unavailable')],
-        ]);
-        $actor = $this->actor($request);
-        $model = $type === 'plan' ? WarPlanAssignment::class : WarCounterAssignment::class;
-        $assignment = $model::query()->whereKey($id)->where('friendly_nation_id', $actor->nation_id)->first();
-
-        if (! $assignment) {
-            return $this->discordError('assignment_not_found', 'No assignment was found for this actor.', 404);
-        }
-
-        $response = DiscordAssignmentResponse::query()->updateOrCreate(
-            ['assignment_type' => $type, 'assignment_id' => $id, 'user_id' => $actor->id],
-            [
-                'nation_id' => $actor->nation_id,
-                'response' => $data['response'],
-                'reason' => $data['response'] === 'unavailable' ? $data['reason'] : null,
-                'discord_interaction_id' => $request->header('X-Discord-Interaction-ID'),
-            ],
-        );
-
-        return $this->discordData([
-            'assignment_type' => $type,
-            'assignment_id' => $id,
-            'response' => $response->response,
-            'reason' => $response->reason,
-            'responded_at' => $response->updated_at->toIso8601String(),
-        ]);
-    }
-
     public function spyAssignments(Request $request): JsonResponse
     {
         $assignments = SpyAssignment::query()
@@ -274,32 +209,6 @@ class OperationsController extends Controller
                 $queues->get($application->discord_reconcile_queue_id),
             ),
         ])->all());
-    }
-
-    private function planAssignment(WarPlanAssignment $assignment, ?DiscordAssignmentResponse $response): array
-    {
-        return [
-            'type' => 'plan',
-            'id' => $assignment->id,
-            'status' => $assignment->status,
-            'source' => ['id' => $assignment->plan?->id, 'name' => $assignment->plan?->name],
-            'target' => $this->nationSummary($assignment->target?->nation),
-            'response' => $response?->only(['response', 'reason', 'updated_at']),
-            'created_at' => optional($assignment->created_at)->toIso8601String(),
-        ];
-    }
-
-    private function counterAssignment(WarCounterAssignment $assignment, ?DiscordAssignmentResponse $response): array
-    {
-        return [
-            'type' => 'counter',
-            'id' => $assignment->id,
-            'status' => $assignment->status,
-            'source' => ['id' => $assignment->counter?->id, 'name' => 'War counter #'.$assignment->counter?->id],
-            'target' => $this->nationSummary($assignment->counter?->aggressor),
-            'response' => $response?->only(['response', 'reason', 'updated_at']),
-            'created_at' => optional($assignment->created_at)->toIso8601String(),
-        ];
     }
 
     private function nationSummary(?object $nation): ?array

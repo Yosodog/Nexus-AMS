@@ -25,7 +25,6 @@ class MilcomOperationStatsTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('milcom.v2_enabled', true);
         Carbon::setTestNow('2026-08-03 12:00:00');
     }
 

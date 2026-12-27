@@ -12,14 +12,6 @@ class MilcomSettingsTest extends TestCase
     use BuildsMilcomFixtures;
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config()->set('milcom.v1_enabled', false);
-        config()->set('milcom.v2_enabled', true);
-    }
-
     public function test_v2_settings_page_exposes_current_war_alert_configuration(): void
     {
         SettingService::setDiscordWarAlertChannelId('123456789012345678');

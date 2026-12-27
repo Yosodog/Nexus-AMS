@@ -25,13 +25,6 @@ class MilcomAssignmentDeliveryTest extends TestCase
     use BuildsMilcomFixtures;
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config()->set('milcom.v2_enabled', true);
-    }
-
     public function test_active_wave_queues_each_assignment_once_on_the_default_queue(): void
     {
         Queue::fake();

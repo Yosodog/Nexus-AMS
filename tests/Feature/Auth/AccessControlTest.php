@@ -116,7 +116,7 @@ class AccessControlTest extends FeatureTestCase
         $protectedUris = [
             'api/v1/nations/{nationId}/profitability',
             'api/v1/user',
-            'api/v1/war-plans/{plan}/targets',
+            'api/v1/milcom/operations/{operation}/objectives',
         ];
 
         foreach ($protectedUris as $uri) {

@@ -6,7 +6,6 @@ use App\Domain\Milcom\Enums\AssignmentStatus;
 use App\Domain\Milcom\Enums\ObjectiveStatus;
 use App\Domain\Milcom\Enums\OperationStatus;
 use App\Http\Controllers\API\Discord\MilcomProjectionController;
-use App\Http\Middleware\RequireMilcomV2;
 use App\Http\Middleware\ResolveDiscordActor;
 use App\Http\Middleware\ValidateDiscordBotAPI;
 use App\Http\Middleware\VerifyDiscordInteraction;
@@ -47,7 +46,6 @@ class DiscordMilcomProjectionApiTest extends TestCase
 
         config([
             'app.url' => 'https://nexus.test',
-            'milcom.v2_enabled' => true,
             'services.discord_bot_key' => 'milcom-projection-test-key',
             'services.discord.guild_id' => self::GUILD_ID,
         ]);
@@ -56,7 +54,6 @@ class DiscordMilcomProjectionApiTest extends TestCase
             ->middleware([
                 'api',
                 ValidateDiscordBotAPI::class,
-                RequireMilcomV2::class,
                 VerifyDiscordInteraction::class,
                 ResolveDiscordActor::class,
             ])

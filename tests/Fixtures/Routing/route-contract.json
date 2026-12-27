@@ -1269,10 +1269,10 @@
     },
     {
         "domain": null,
-        "method": "GET|HEAD",
-        "uri": "api/v1/discord/me/war-assignments",
+        "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+        "uri": "api/v1/discord/me/war-assignments/{path?}",
         "name": null,
-        "action": "App\\Http\\Controllers\\API\\Discord\\OperationsController@warAssignments",
+        "action": "App\\Http\\Controllers\\API\\Discord\\RetiredMilcomController",
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
@@ -1557,20 +1557,6 @@
         "uri": "api/v1/discord/me/rebuilding/confirm",
         "name": null,
         "action": "App\\Http\\Controllers\\API\\Discord\\WorkflowController@rebuildingConfirm",
-        "middleware": [
-            "api",
-            "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\VerifyDiscordInteraction",
-            "App\\Http\\Middleware\\ResolveDiscordActor",
-            "App\\Http\\Middleware\\EnsureDiscordInteractionIdempotency"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "api/v1/discord/me/war-assignments/{type}/{id}/response",
-        "name": null,
-        "action": "App\\Http\\Controllers\\API\\Discord\\OperationsController@respondToWarAssignment",
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
@@ -2536,42 +2522,13 @@
     },
     {
         "domain": null,
-        "method": "POST",
-        "uri": "api/v1/discord/war-counters/attach-channel",
+        "method": "GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY",
+        "uri": "api/v1/discord/war-counters/{path}",
         "name": null,
-        "action": "App\\Http\\Controllers\\API\\Discord\\WarCounterController@attachChannel",
+        "action": "App\\Http\\Controllers\\API\\Discord\\RetiredMilcomController",
         "middleware": [
             "api",
-            "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\VerifyDiscordInteraction",
-            "App\\Http\\Middleware\\EnsureDiscordInteractionCommand:war-counters.attach-channel"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "api/v1/discord/war-counters/archive",
-        "name": null,
-        "action": "App\\Http\\Controllers\\API\\Discord\\WarCounterController@archive",
-        "middleware": [
-            "api",
-            "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\VerifyDiscordInteraction",
-            "App\\Http\\Middleware\\ResolveDiscordActor",
-            "App\\Http\\Middleware\\EnsureDiscordInteractionCommand:archivecounter,war-counters.archive",
-            "App\\Http\\Middleware\\EnsureDiscordInteractionIdempotency"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "api/v1/discord/war-counters/{counter}",
-        "name": null,
-        "action": "App\\Http\\Controllers\\API\\Discord\\WarCounterController@show",
-        "middleware": [
-            "api",
-            "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\VerifyDiscordInteraction:war-counters.show"
+            "App\\Http\\Middleware\\ValidateDiscordBotAPI"
         ]
     },
     {
@@ -2583,7 +2540,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction:milcom.objectives.show"
         ]
     },
@@ -2596,7 +2552,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction",
             "App\\Http\\Middleware\\EnsureDiscordInteractionCommand:milcom.objectives.attach-room"
         ]
@@ -2610,7 +2565,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction",
             "App\\Http\\Middleware\\ResolveDiscordActor"
         ]
@@ -2624,7 +2578,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction",
             "App\\Http\\Middleware\\ResolveDiscordActor"
         ]
@@ -2638,7 +2591,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction",
             "App\\Http\\Middleware\\ResolveDiscordActor",
             "App\\Http\\Middleware\\EnsureDiscordInteractionIdempotency"
@@ -2653,7 +2605,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction",
             "App\\Http\\Middleware\\ResolveDiscordActor"
         ]
@@ -2667,7 +2618,6 @@
         "middleware": [
             "api",
             "App\\Http\\Middleware\\ValidateDiscordBotAPI",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\VerifyDiscordInteraction",
             "App\\Http\\Middleware\\ResolveDiscordActor"
         ]
@@ -3034,66 +2984,6 @@
     {
         "domain": null,
         "method": "GET|HEAD",
-        "uri": "api/v1/war-plans/{plan}/targets",
-        "name": "api.admin.war-plans.targets",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@targetsData",
-        "middleware": [
-            "api",
-            "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "api/v1/war-plans/{plan}/targets/{target}/candidates",
-        "name": "api.admin.war-plans.target-candidates",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@targetCandidatesData",
-        "middleware": [
-            "api",
-            "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "api/v1/war-plans/{plan}/assignments",
-        "name": "api.admin.war-plans.assignments",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@assignmentsData",
-        "middleware": [
-            "api",
-            "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "api/v1/war-plans/{plan}/friendlies",
-        "name": "api.admin.war-plans.friendlies",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@friendliesData",
-        "middleware": [
-            "api",
-            "Illuminate\\Auth\\Middleware\\Authenticate:sanctum",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
         "uri": "api/v1/milcom/dashboard",
         "name": null,
         "action": "App\\Http\\Controllers\\API\\Milcom\\ReadController@dashboard",
@@ -3105,7 +2995,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3123,7 +3012,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3141,7 +3029,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3159,7 +3046,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3177,7 +3063,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3195,7 +3080,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3213,7 +3097,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3231,7 +3114,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3249,7 +3131,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3267,7 +3148,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3285,7 +3165,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3303,7 +3182,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3321,7 +3199,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3339,7 +3216,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3357,7 +3233,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3375,7 +3250,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3393,7 +3267,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3411,7 +3284,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3429,7 +3301,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3447,7 +3318,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3465,7 +3335,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3483,7 +3352,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3501,7 +3369,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3519,7 +3386,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3537,7 +3403,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3555,7 +3420,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3573,7 +3437,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3591,7 +3454,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3609,7 +3471,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3627,7 +3488,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3645,7 +3505,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3663,7 +3522,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3681,7 +3539,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3699,7 +3556,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -3717,7 +3573,6 @@
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2",
             "App\\Http\\Middleware\\RejectFederationHeldOperation"
         ]
     },
@@ -6800,8 +6655,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6817,8 +6671,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6834,8 +6687,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6851,8 +6703,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6868,8 +6719,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6885,8 +6735,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6902,8 +6751,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6919,8 +6767,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6936,8 +6783,7 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
@@ -6953,91 +6799,15 @@
             "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
             "App\\Http\\Middleware\\EnsureMfaConfigured",
             "App\\Http\\Middleware\\AdminMiddleware",
-            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room",
-            "App\\Http\\Middleware\\RequireMilcomV2"
+            "Illuminate\\Auth\\Middleware\\Authorize:manage-war-room"
         ]
     },
     {
         "domain": null,
         "method": "GET|HEAD",
         "uri": "admin/war-room",
-        "name": "admin.war-room",
-        "action": "App\\Http\\Controllers\\Admin\\WarRoomController@index",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-room/discord-channel",
-        "name": "admin.war-room.discord-channel",
-        "action": "App\\Http\\Controllers\\Admin\\WarRoomController@updateDiscordChannel",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-room/default-forum",
-        "name": "admin.war-room.default-forum",
-        "action": "App\\Http\\Controllers\\Admin\\WarRoomController@updateDefaultWarRoomForum",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-room/defense-role",
-        "name": "admin.war-room.defense-role",
-        "action": "App\\Http\\Controllers\\Admin\\WarRoomController@updateWarRoomDefenseRole",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-room/creation",
-        "name": "admin.war-room.creation",
-        "action": "App\\Http\\Controllers\\Admin\\WarRoomController@updateWarRoomCreation",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans",
-        "name": "admin.war-plans.store",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@store",
+        "name": null,
+        "action": "App\\Http\\Controllers\\Admin\\LegacyMilcomRedirectController",
         "middleware": [
             "web",
             "Illuminate\\Auth\\Middleware\\Authenticate",
@@ -7050,99 +6820,9 @@
     {
         "domain": null,
         "method": "GET|HEAD",
-        "uri": "admin/war-plans/{plan}",
-        "name": "admin.war-plans.show",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@show",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "PUT",
-        "uri": "admin/war-plans/{plan}",
-        "name": "admin.war-plans.update",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@update",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/activate",
-        "name": "admin.war-plans.activate",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@activate",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/archive",
-        "name": "admin.war-plans.archive",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@archive",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/recompute",
-        "name": "admin.war-plans.recompute",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@recompute",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/auto-assign",
-        "name": "admin.war-plans.auto-assign",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@autoAssign",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/publish",
-        "name": "admin.war-plans.publish",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@publish",
+        "uri": "admin/war-plans/{plan}/{path?}",
+        "name": null,
+        "action": "App\\Http\\Controllers\\Admin\\LegacyMilcomRedirectController",
         "middleware": [
             "web",
             "Illuminate\\Auth\\Middleware\\Authenticate",
@@ -7155,159 +6835,9 @@
     {
         "domain": null,
         "method": "GET|HEAD",
-        "uri": "admin/war-plans/{plan}/export",
-        "name": "admin.war-plans.export",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@export",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/import",
-        "name": "admin.war-plans.import",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@import",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "admin/war-plans/{plan}/targets/export-csv",
-        "name": "admin.war-plans.targets.export-csv",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@exportTargetsCsv",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "admin/war-plans/{plan}/assignments/export-csv",
-        "name": "admin.war-plans.assignments.export-csv",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@exportAssignmentsCsv",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/targets/{target}/war-type",
-        "name": "admin.war-plans.targets.update-war-type",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@updateTargetWarType",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/alliances",
-        "name": "admin.war-plans.alliances.store",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@addAlliance",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "DELETE",
-        "uri": "admin/war-plans/{plan}/alliances/{alliance}",
-        "name": "admin.war-plans.alliances.destroy",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@removeAlliance",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/targets",
-        "name": "admin.war-plans.targets.store",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@addTarget",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "DELETE",
-        "uri": "admin/war-plans/{plan}/targets/{target}",
-        "name": "admin.war-plans.targets.destroy",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@removeTarget",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-plans/{plan}/assignments/manual",
-        "name": "admin.war-plans.assignments.manual",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@storeManualAssignment",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "DELETE",
-        "uri": "admin/war-plans/{plan}/assignments/{assignment}",
-        "name": "admin.war-plans.assignments.destroy",
-        "action": "App\\Http\\Controllers\\Admin\\WarPlanController@removeAssignment",
+        "uri": "admin/war-counters/{counter}",
+        "name": "admin.war-counters.show",
+        "action": "App\\Http\\Controllers\\Admin\\LegacyMilcomRedirectController",
         "middleware": [
             "web",
             "Illuminate\\Auth\\Middleware\\Authenticate",
@@ -7458,171 +6988,6 @@
         "uri": "admin/spy-campaign-rounds/{spyRound}",
         "name": "admin.spy-campaigns.rounds.show",
         "action": "App\\Http\\Controllers\\Admin\\SpyCampaignController@round",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters",
-        "name": "admin.war-counters.store",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@store",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "GET|HEAD",
-        "uri": "admin/war-counters/{counter}",
-        "name": "admin.war-counters.show",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@show",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/update",
-        "name": "admin.war-counters.update",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@update",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/auto-pick",
-        "name": "admin.war-counters.auto-pick",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@autoPick",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/assignments/manual",
-        "name": "admin.war-counters.assignments.manual",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@storeManualAssignment",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/assignments/{assignment}/assign",
-        "name": "admin.war-counters.assignments.assign",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@assign",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/assignments/{assignment}/unassign",
-        "name": "admin.war-counters.assignments.unassign",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@unassign",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "DELETE",
-        "uri": "admin/war-counters/{counter}/assignments/{assignment}",
-        "name": "admin.war-counters.assignments.destroy",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@removeAssignment",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/finalize",
-        "name": "admin.war-counters.finalize",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@finalize",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/reimbursements",
-        "name": "admin.war-counters.reimbursements.store",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@storeReimbursement",
-        "middleware": [
-            "web",
-            "Illuminate\\Auth\\Middleware\\Authenticate",
-            "App\\Http\\Middleware\\EnsureUserIsVerified",
-            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
-            "App\\Http\\Middleware\\EnsureMfaConfigured",
-            "App\\Http\\Middleware\\AdminMiddleware"
-        ]
-    },
-    {
-        "domain": null,
-        "method": "POST",
-        "uri": "admin/war-counters/{counter}/archive",
-        "name": "admin.war-counters.archive",
-        "action": "App\\Http\\Controllers\\Admin\\WarCounterController@archive",
         "middleware": [
             "web",
             "Illuminate\\Auth\\Middleware\\Authenticate",
