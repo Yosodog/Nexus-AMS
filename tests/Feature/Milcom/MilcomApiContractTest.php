@@ -24,25 +24,6 @@ class MilcomApiContractTest extends TestCase
     use BuildsMilcomFixtures;
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config()->set('milcom.v2_enabled', true);
-    }
-
-    public function test_v2_api_is_unavailable_when_the_feature_flag_is_disabled(): void
-    {
-        $this->authenticateMilcomManager();
-        config()->set('milcom.v1_enabled', true);
-        config()->set('milcom.v2_requested', false);
-        config()->set('milcom.v2_enabled', false);
-
-        $this->getJson('/api/v1/milcom/dashboard')
-            ->assertServiceUnavailable()
-            ->assertJsonPath('error.code', 'milcom_v2_disabled');
-    }
-
     public function test_operational_reads_and_commands_require_manage_war_room(): void
     {
         $viewer = $this->createVerifiedAdmin();

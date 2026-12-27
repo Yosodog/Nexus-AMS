@@ -171,24 +171,6 @@
                                 <td class="text-sm">Calculate live profitability for any nation. Eligible alliance nations also refresh their stored leaderboard snapshot.</td>
                                 <td class="text-xs">Token</td>
                             </tr>
-                            <tr>
-                                <td><span class="badge badge-outline">GET</span></td>
-                                <td class="font-mono text-xs">/war-plans/{plan}/targets</td>
-                                <td class="text-sm">Target list plus recommended assignment data.</td>
-                                <td class="text-xs">Admin</td>
-                            </tr>
-                            <tr>
-                                <td><span class="badge badge-outline">GET</span></td>
-                                <td class="font-mono text-xs">/war-plans/{plan}/assignments</td>
-                                <td class="text-sm">Assignments for a war plan.</td>
-                                <td class="text-xs">Admin</td>
-                            </tr>
-                            <tr>
-                                <td><span class="badge badge-outline">GET</span></td>
-                                <td class="font-mono text-xs">/war-plans/{plan}/friendlies</td>
-                                <td class="text-sm">Friendly nation data and assignment stats.</td>
-                                <td class="text-xs">Admin</td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>

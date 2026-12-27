@@ -43,7 +43,6 @@ class FederationHoldEnforcementFeatureTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('milcom.v2_enabled', true);
         config()->set('services.discord_bot_key', 'hold-discord-test-token');
         config()->set('services.discord.guild_id', '123456789012345678');
         $this->configureDiscordInteractionSigning();

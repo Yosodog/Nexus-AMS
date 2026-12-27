@@ -8,12 +8,10 @@ use App\Events\WarDeclared;
 use App\Models\DiscordQueue;
 use App\Models\MilcomIncident;
 use App\Models\Nation;
-use App\Models\WarCounter;
 use App\Notifications\Channels\DiscordQueueChannel;
 use App\Notifications\WarDeclaredDiscordNotification;
 use App\Services\AllianceMembershipService;
 use App\Services\SettingService;
-use App\Services\War\PlanOrchestratorService;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +22,6 @@ class SendWarDeclaredDiscordNotification
 {
     public function __construct(
         private readonly AllianceMembershipService $membershipService,
-        private readonly PlanOrchestratorService $orchestrator,
         private readonly CacheFactory $cacheFactory,
     ) {}
 
@@ -32,17 +29,6 @@ class SendWarDeclaredDiscordNotification
     {
         if (! $this->membershipService->contains($event->defenderAllianceId)
             || $event->defenderAlliancePosition === AlliancePositionEnum::APPLICANT->value) {
-            return;
-        }
-
-        $activeEnemies = $this->orchestrator->getActiveEnemyAllianceIds();
-
-        if ($event->attackerAllianceId && in_array($event->attackerAllianceId, $activeEnemies, true)) {
-            Log::info('Discord war alert suppressed by active plan', [
-                'war_id' => $event->warId,
-                'attacker_alliance_id' => $event->attackerAllianceId,
-            ]);
-
             return;
         }
 
@@ -73,52 +59,24 @@ class SendWarDeclaredDiscordNotification
 
     private function resolveCounterReference(WarDeclared $event): ?WarAlertCounterReference
     {
-        if ((bool) config('milcom.v2_enabled', false)) {
-            $incident = MilcomIncident::query()
-                ->where('war_id', $event->warId)
-                ->first();
+        $incident = MilcomIncident::query()
+            ->where('war_id', $event->warId)
+            ->first();
 
-            if ($incident === null) {
-                Log::warning('Milcom incident was unavailable for the Discord war alert', [
-                    'war_id' => $event->warId,
-                    'expected_listener' => IngestMilcomIncident::class,
-                ]);
+        if ($incident === null) {
+            Log::warning('Milcom incident was unavailable for the Discord war alert', [
+                'war_id' => $event->warId,
+                'expected_listener' => IngestMilcomIncident::class,
+            ]);
 
-                return null;
-            }
-
-            return new WarAlertCounterReference(
-                kind: 'milcom_incident',
-                id: (int) $incident->id,
-                url: route('admin.milcom.counters', ['incident' => $incident->id]),
-            );
-        }
-
-        $counter = $this->resolveLegacyCounter($event);
-
-        return $counter !== null
-            ? new WarAlertCounterReference(
-                kind: 'war_counter',
-                id: (int) $counter->id,
-                url: route('admin.war-counters.show', ['counter' => $counter]),
-            )
-            : null;
-    }
-
-    private function resolveLegacyCounter(WarDeclared $event): ?WarCounter
-    {
-        if (! (bool) config('milcom.v1_enabled', false)
-            || ! SettingService::isWarCounterAutoCreationEnabled()) {
             return null;
         }
 
-        return WarCounter::query()
-            ->where('aggressor_nation_id', $event->attackerNationId)
-            ->whereIn('status', ['draft', 'active'])
-            ->latest('last_war_declared_at')
-            ->latest('updated_at')
-            ->latest('id')
-            ->first();
+        return new WarAlertCounterReference(
+            kind: 'milcom_incident',
+            id: (int) $incident->id,
+            url: route('admin.milcom.counters', ['incident' => $incident->id]),
+        );
     }
 
     private function queueDiscordWarAlert(

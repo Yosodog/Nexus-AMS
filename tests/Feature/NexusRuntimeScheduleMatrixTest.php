@@ -164,7 +164,6 @@ class NexusRuntimeScheduleMatrixTest extends TestCase
     ): void {
         config([
             'federation.enabled' => false,
-            'milcom.v2_enabled' => true,
             'operations.features.coordination' => false,
         ]);
 

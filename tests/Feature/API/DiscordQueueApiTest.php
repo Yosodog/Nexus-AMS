@@ -11,8 +11,6 @@ use App\Enums\DiscordQueueStatus;
 use App\Models\Application;
 use App\Models\DiscordConnection;
 use App\Models\DiscordQueue;
-use App\Models\Nation;
-use App\Models\WarCounter;
 use App\Services\Discord\Relay\CanonicalJson;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -630,23 +628,6 @@ class DiscordQueueApiTest extends TestCase
     public function test_legacy_recovery_command_is_removed(): void
     {
         $this->assertArrayNotHasKey('discord-queue:recover-legacy', Artisan::all());
-    }
-
-    public function test_legacy_war_counter_api_returns_gone_after_the_milcom_v2_cutover(): void
-    {
-        $aggressor = Nation::factory()->create();
-        $counter = WarCounter::query()->create([
-            'aggressor_nation_id' => $aggressor->id,
-            'status' => 'archived',
-            'team_size' => 3,
-            'war_declaration_type' => 'ordinary',
-            'discord_channel_id' => '123456789012345678',
-        ]);
-
-        $this->withHeaders($this->discordHeaders())
-            ->getJson("/api/v1/discord/war-counters/{$counter->id}")
-            ->assertGone()
-            ->assertJsonPath('error.code', 'legacy_milcom_gone');
     }
 
     private function claimOne(?DiscordQueueLane $lane = DiscordQueueLane::SideEffects): TestResponse

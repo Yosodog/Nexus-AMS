@@ -452,7 +452,7 @@
                         <a href="{{ route('admin.wars') }}" class="btn btn-ghost btn-sm">All wars</a>
                     @endif
                     @if ($canManageWarRoom)
-                        <a href="{{ route('admin.war-room') }}" class="btn btn-primary btn-sm">War room</a>
+                        <a href="{{ route('admin.milcom.dashboard') }}" class="btn btn-primary btn-sm">Milcom</a>
                     @endif
                     @if ($canViewMmr)
                         <a href="{{ route('admin.mmr.index') }}" class="btn btn-ghost btn-sm">MMR</a>

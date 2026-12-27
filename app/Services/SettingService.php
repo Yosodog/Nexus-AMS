@@ -461,16 +461,6 @@ class SettingService
         app(DiscordSettings::class)->setWarRoomDefenseRoleId($roleId);
     }
 
-    public static function isWarCounterAutoCreationEnabled(): bool
-    {
-        return app(DiscordSettings::class)->isWarCounterAutoCreationEnabled();
-    }
-
-    public static function setWarCounterAutoCreationEnabled(bool $enabled): void
-    {
-        app(DiscordSettings::class)->setWarCounterAutoCreationEnabled($enabled);
-    }
-
     public static function getDiscordAllianceDepartureChannelId(): string
     {
         return app(DiscordSettings::class)->getAllianceDepartureChannelId();

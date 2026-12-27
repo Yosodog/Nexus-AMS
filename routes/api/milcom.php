@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Admin\WarPlanController;
 use App\Http\Controllers\API\Milcom\EventController as MilcomEventController;
 use App\Http\Controllers\API\Milcom\ObjectiveController as MilcomObjectiveController;
 use App\Http\Controllers\API\Milcom\OperationController as MilcomOperationController;
@@ -11,17 +10,7 @@ use App\Http\Middleware\DiscordVerifiedMiddleware;
 use App\Http\Middleware\EnsureMfaConfigured;
 use App\Http\Middleware\EnsureUserIsVerified;
 use App\Http\Middleware\RejectFederationHeldOperation;
-use App\Http\Middleware\RequireMilcomV2;
 use Illuminate\Support\Facades\Route;
-
-Route::middleware(['auth:sanctum', EnsureUserIsVerified::class, DiscordVerifiedMiddleware::class, EnsureMfaConfigured::class, AdminMiddleware::class])
-    ->prefix('v1/war-plans')
-    ->group(function () {
-        Route::get('/{plan}/targets', [WarPlanController::class, 'targetsData'])->name('api.admin.war-plans.targets');
-        Route::get('/{plan}/targets/{target}/candidates', [WarPlanController::class, 'targetCandidatesData'])->name('api.admin.war-plans.target-candidates');
-        Route::get('/{plan}/assignments', [WarPlanController::class, 'assignmentsData'])->name('api.admin.war-plans.assignments');
-        Route::get('/{plan}/friendlies', [WarPlanController::class, 'friendliesData'])->name('api.admin.war-plans.friendlies');
-    });
 
 Route::middleware([
     'auth:sanctum',
@@ -30,7 +19,6 @@ Route::middleware([
     EnsureMfaConfigured::class,
     AdminMiddleware::class,
     'can:manage-war-room',
-    RequireMilcomV2::class,
     RejectFederationHeldOperation::class,
 ])->prefix('v1/milcom')->group(function () {
     Route::get('/dashboard', [MilcomReadController::class, 'dashboard']);

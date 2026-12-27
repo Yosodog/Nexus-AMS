@@ -1438,6 +1438,8 @@ Each page should have a focused save boundary, permission check, validation requ
 
 **Effort:** L, dependent on current work · **Type:** Domain migration, risk reduction
 
+**Status:** Complete — December 27, 2026. The v1 tables remain for the read-only archive; unused ones can be dropped in a later release.
+
 **What should change:** Once Milcom v2 is production-proven, legacy military mutation paths should not remain indefinitely as a second source of truth.
 
 **How it should work:** Define cutover invariants, dual-read or comparison telemetry where useful, a migration/reconciliation report, explicit readiness gates, and a rollback window. Block legacy mutations only after v2 handles all supported commands and recovery paths. Then remove legacy routes/jobs/services in reviewable slices and standardize UI vocabulary on v2.

@@ -78,28 +78,6 @@ class DiscordSettings
         $this->settings->set('discord_war_room_defense_role_id', $roleId ?? '');
     }
 
-    public function isWarCounterAutoCreationEnabled(): bool
-    {
-        $value = $this->settings->get('war_counter_auto_creation_enabled');
-
-        if (is_null($value)) {
-            $value = $this->settings->get('discord_war_room_creation_enabled');
-        }
-
-        if (is_null($value)) {
-            $this->setWarCounterAutoCreationEnabled(true);
-
-            return true;
-        }
-
-        return (bool) $value;
-    }
-
-    public function setWarCounterAutoCreationEnabled(bool $enabled): void
-    {
-        $this->settings->set('war_counter_auto_creation_enabled', $enabled ? 1 : 0);
-    }
-
     public function getAllianceDepartureChannelId(): string
     {
         $channelId = $this->settings->get('discord_alliance_departure_channel_id');

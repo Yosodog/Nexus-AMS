@@ -13,10 +13,6 @@ class IngestMilcomIncident
 
     public function handle(WarDeclared $event): void
     {
-        if (! (bool) config('milcom.v2_enabled', true)) {
-            return;
-        }
-
         $this->incidents->ingest(
             warId: $event->warId,
             aggressorNationId: $event->attackerNationId,

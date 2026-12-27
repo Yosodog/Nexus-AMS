@@ -6,7 +6,6 @@ use App\Events\AllianceExpenseOccurred;
 use App\Events\AllianceIncomeOccurred;
 use App\Events\WarDeclared;
 use App\Listeners\CaptureRaidPredictionOnWarDeclared;
-use App\Listeners\CreateCounterOnWarDeclared;
 use App\Listeners\IngestMilcomIncident;
 use App\Listeners\ReconcileMilcomWarState;
 use App\Listeners\RecordAllianceExpense;
@@ -29,7 +28,6 @@ class EventListenerRegistrationTest extends FeatureTestCase
             CaptureRaidPredictionOnWarDeclared::class,
             IngestMilcomIncident::class,
             ReconcileMilcomWarState::class,
-            CreateCounterOnWarDeclared::class,
             SendWarDeclaredDiscordNotification::class,
         ], $this->listenersFor(WarDeclared::class));
     }

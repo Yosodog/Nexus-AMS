@@ -6,44 +6,59 @@ use App\Models\Nation;
 use App\Models\WarCounter;
 use App\Models\WarPlan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\ConfiguresDiscordQueueV2;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Milcom\Concerns\BuildsMilcomFixtures;
 use Tests\TestCase;
 
 class MilcomLegacyHistoryTest extends TestCase
 {
     use BuildsMilcomFixtures;
-    use ConfiguresDiscordQueueV2;
     use RefreshDatabase;
 
-    protected function setUp(): void
+    #[DataProvider('legacyLinks')]
+    public function test_old_links_redirect_to_the_archive(string $path, string $legacyType): void
     {
-        parent::setUp();
+        $this->actingAs($this->createMilcomManager());
 
-        $this->configureDiscordQueueV2();
-
-        config()->set('milcom.v2_enabled', true);
-    }
-
-    public function test_legacy_mutations_return_gone_and_safe_routes_redirect_to_history(): void
-    {
-        $plan = WarPlan::query()->create([
-            'name' => 'Legacy Iron Tempest',
-            'status' => 'archived',
-            'archived_at' => now(),
-        ]);
-        $manager = $this->createMilcomManager();
-        $this->actingAs($manager);
-
-        $this->postJson(route('admin.war-plans.archive', $plan))
-            ->assertGone()
-            ->assertJsonPath('error.code', 'legacy_milcom_gone');
-
-        $this->get(route('admin.war-plans.show', $plan))
+        $this->get($path)
             ->assertRedirect(route('admin.milcom.archive', [
                 'tab' => 'legacy',
-                'legacy_type' => 'plans',
+                'legacy_type' => $legacyType,
             ]));
+
+        $this->get(route('admin.milcom.archive', ['tab' => 'legacy', 'legacy_type' => $legacyType]))
+            ->assertOk();
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function legacyLinks(): array
+    {
+        return [
+            'war room' => ['/admin/war-room', 'plans'],
+            'plan' => ['/admin/war-plans/12', 'plans'],
+            'plan export' => ['/admin/war-plans/12/targets/export-csv', 'plans'],
+            'counter' => ['/admin/war-counters/77', 'counters'],
+        ];
+    }
+
+    public function test_old_links_do_not_open_the_archive_to_admins_without_milcom_access(): void
+    {
+        $admin = $this->grantPermissions($this->createVerifiedAdmin(), ['view-wars']);
+        $this->attachDiscordAccount($admin);
+
+        $this->actingAs($admin)
+            ->followingRedirects()
+            ->get('/admin/war-counters/77')
+            ->assertForbidden();
+    }
+
+    public function test_legacy_changes_are_no_longer_possible(): void
+    {
+        $plan = WarPlan::query()->create(['name' => 'Legacy Iron Tempest', 'status' => 'archived']);
+        $this->actingAs($this->createMilcomManager());
+
+        $this->postJson("/admin/war-plans/{$plan->id}/activate")->assertMethodNotAllowed();
+        $this->postJson('/admin/war-counters')->assertNotFound();
 
         $this->assertSame('archived', $plan->fresh()->status);
     }
@@ -80,36 +95,5 @@ class MilcomLegacyHistoryTest extends TestCase
             ->assertJsonPath('data.status', 'archived')
             ->assertJsonPath('data.discord_channel_id', '423456789012345678')
             ->assertJsonPath('data.summary', 'Read-only legacy fast counter.');
-    }
-
-    public function test_cutover_archives_open_legacy_work_and_is_idempotent(): void
-    {
-        config()->set('milcom.game_rules.contract_verified', true);
-        $aggressor = Nation::factory()->create();
-        $plan = WarPlan::query()->create([
-            'name' => 'Legacy Open Plan',
-            'status' => 'planning',
-        ]);
-        $counter = WarCounter::query()->create([
-            'aggressor_nation_id' => $aggressor->id,
-            'status' => 'draft',
-            'team_size' => 3,
-            'war_declaration_type' => 'ordinary',
-            'discord_channel_id' => '423456789012345678',
-        ]);
-
-        $this->artisan('milcom:v2-cutover')->assertSuccessful();
-        $this->artisan('milcom:v2-cutover')->assertSuccessful();
-
-        $this->assertSame('archived', $plan->fresh()->status);
-        $this->assertNotNull($plan->fresh()->archived_at);
-        $this->assertSame('archived', $counter->fresh()->status);
-        $this->assertNull($counter->fresh()->active_key);
-        $this->assertNotNull($counter->fresh()->archived_at);
-        $this->assertDatabaseCount('discord_queue', 1);
-        $this->assertDatabaseHas('discord_queue', [
-            'action' => 'WAR_ROOM_ARCHIVE',
-            'dedupe_key' => "legacy-war-counter:{$counter->id}:archive:v2-cutover",
-        ]);
     }
 }

@@ -13,7 +13,6 @@ use App\Listeners\AuditLoginFailed;
 use App\Listeners\AuditLogout;
 use App\Listeners\CaptureRaidOutcomeOnAttackRecorded;
 use App\Listeners\CaptureRaidPredictionOnWarDeclared;
-use App\Listeners\CreateCounterOnWarDeclared;
 use App\Listeners\IngestMilcomIncident;
 use App\Listeners\ReconcileMilcomWarState;
 use App\Listeners\ReconcileRaidPredictionOnWarStateChanged;
@@ -61,7 +60,6 @@ class EventServiceProvider extends ServiceProvider
             CaptureRaidPredictionOnWarDeclared::class,
             IngestMilcomIncident::class,
             ReconcileMilcomWarState::class,
-            CreateCounterOnWarDeclared::class,
             SendWarDeclaredDiscordNotification::class,
         ],
         WarStateChanged::class => [
