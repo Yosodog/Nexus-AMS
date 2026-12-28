@@ -5,6 +5,9 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\FeatureTestCase;
 
 class LoginTest extends FeatureTestCase
@@ -88,5 +91,87 @@ class LoginTest extends FeatureTestCase
 
         $response->assertRedirect(route('user.dashboard'));
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_the_sixth_login_attempt_in_a_minute_is_blocked(): void
+    {
+        $this->createUser('Browser Member');
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->attemptLogin('Browser Member')->assertSessionHasErrors('name');
+        }
+
+        $this->attemptLogin('Browser Member', 'password')->assertTooManyRequests();
+        $this->assertGuest();
+    }
+
+    public function test_username_case_variants_share_one_login_limit(): void
+    {
+        $this->createUser('Browser Member');
+
+        foreach (['Browser Member', 'browser member', 'BROWSER MEMBER', 'bROWSER mEMBER', 'Browser member'] as $name) {
+            $this->attemptLogin($name)->assertSessionHasErrors('name');
+        }
+
+        $this->attemptLogin('BrOwSeR MeMbEr', 'password')->assertTooManyRequests();
+        $this->assertGuest();
+    }
+
+    public function test_the_login_limit_of_one_account_does_not_block_another(): void
+    {
+        $this->createUser('Browser Member');
+        $other = $this->createUser('Other Member');
+
+        for ($attempt = 1; $attempt <= 6; $attempt++) {
+            $this->attemptLogin('Browser Member');
+        }
+
+        $this->attemptLogin('Other Member', 'password')->assertRedirect(route('user.dashboard'));
+        $this->assertAuthenticatedAs($other);
+    }
+
+    public function test_unknown_usernames_are_rejected_and_limited(): void
+    {
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->attemptLogin('Nobody')->assertRedirect()->assertSessionHasErrors('name');
+        }
+
+        $this->attemptLogin('nobody')->assertTooManyRequests();
+    }
+
+    #[DataProvider('invalidUsernames')]
+    public function test_missing_and_non_string_usernames_fail_validation(mixed $name): void
+    {
+        $this->attemptLogin($name)->assertRedirect()->assertSessionHasErrors('name');
+        $this->assertGuest();
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidUsernames(): array
+    {
+        return [
+            'missing' => [null],
+            'empty' => [''],
+            'list' => [['Browser Member']],
+            'nested array' => [['name' => ['Browser Member']]],
+        ];
+    }
+
+    private function createUser(string $name): User
+    {
+        return User::query()->create([
+            'name' => $name,
+            'email' => Str::slug($name, '.').'@example.test',
+            'password' => Hash::make('password'),
+            'verified_at' => now(),
+            'email_verified_at' => now(),
+        ]);
+    }
+
+    private function attemptLogin(mixed $name, string $password = 'wrong-password'): TestResponse
+    {
+        return $this->post('/login', ['name' => $name, 'password' => $password]);
     }
 }
