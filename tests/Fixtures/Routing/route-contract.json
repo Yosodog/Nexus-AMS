@@ -165,7 +165,8 @@
         "middleware": [
             "web",
             "App\\Http\\Middleware\\ThrottleRegistrationRequests",
-            "Illuminate\\Auth\\Middleware\\Authenticate:web"
+            "Illuminate\\Auth\\Middleware\\Authenticate:web",
+            "Illuminate\\Routing\\Middleware\\ThrottleRequests:6,1"
         ]
     },
     {
