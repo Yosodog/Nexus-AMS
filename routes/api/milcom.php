@@ -1,30 +1,18 @@
 <?php
 
-use App\Http\Controllers\Admin\WarPlanController;
 use App\Http\Controllers\API\Milcom\EventController as MilcomEventController;
 use App\Http\Controllers\API\Milcom\ObjectiveController as MilcomObjectiveController;
 use App\Http\Controllers\API\Milcom\OperationController as MilcomOperationController;
 use App\Http\Controllers\API\Milcom\ReadController as MilcomReadController;
 use App\Http\Controllers\API\Milcom\SettingsController as MilcomSettingsController;
 use App\Http\Middleware\RejectFederationHeldOperation;
-use App\Http\Middleware\RequireMilcomV2;
 use App\Support\Api\ApiRouteStack;
 use Illuminate\Support\Facades\Route;
-
-Route::middleware([...ApiRouteStack::staff(), 'api.scope:staff-military:rw'])
-    ->prefix('v1/war-plans')
-    ->group(function () {
-        Route::get('/{plan}/targets', [WarPlanController::class, 'targetsData'])->name('api.admin.war-plans.targets');
-        Route::get('/{plan}/targets/{target}/candidates', [WarPlanController::class, 'targetCandidatesData'])->name('api.admin.war-plans.target-candidates');
-        Route::get('/{plan}/assignments', [WarPlanController::class, 'assignmentsData'])->name('api.admin.war-plans.assignments');
-        Route::get('/{plan}/friendlies', [WarPlanController::class, 'friendliesData'])->name('api.admin.war-plans.friendlies');
-    });
 
 Route::middleware([
     ...ApiRouteStack::staff(),
     'can:manage-war-room',
     'api.scope:staff-military:rw',
-    RequireMilcomV2::class,
     RejectFederationHeldOperation::class,
 ])->prefix('v1/milcom')->group(function () {
     Route::get('/dashboard', [MilcomReadController::class, 'dashboard'])

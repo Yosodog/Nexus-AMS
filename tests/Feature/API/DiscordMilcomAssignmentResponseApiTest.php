@@ -43,7 +43,6 @@ class DiscordMilcomAssignmentResponseApiTest extends TestCase
 
         config([
             'app.url' => 'https://nexus.test',
-            'milcom.v2_enabled' => true,
             'services.discord_bot_key' => 'milcom-response-test-key',
             'services.discord.guild_id' => self::GUILD_ID,
         ]);

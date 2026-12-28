@@ -61,6 +61,7 @@ class NexusScheduleRegistrarTest extends TestCase
         $this->assertScheduled($events, 'accounts:process-deposits', '* * * * *', background: true, overlapMinutes: 10);
         $this->assertSame('* * * * *', $this->findEvent($events, 'security:check-rapid-transactions')->expression);
         $this->assertSame('* * * * *', $this->findEvent($events, DispatchScheduledAlertBatchesJob::class)->expression);
+        $this->assertScheduled($events, ReconcileMilcomLifecycleJob::class, '* * * * *', background: false, overlapMinutes: 1);
     }
 
     #[Test]
@@ -69,7 +70,6 @@ class NexusScheduleRegistrarTest extends TestCase
         $events = $this->registeredEvents([
             'operations.features.coordination' => false,
             'federation.enabled' => false,
-            'milcom.v2_enabled' => false,
         ]);
 
         foreach ([
@@ -77,12 +77,9 @@ class NexusScheduleRegistrarTest extends TestCase
             SweepFederationOutboxJob::class,
             ReconcileFederationLinksJob::class,
             ExpireFederationResourcesJob::class,
-            ReconcileMilcomLifecycleJob::class,
         ] as $identity) {
             $this->assertNull($this->findEventOrNull($events, $identity), "Expected {$identity} to be absent.");
         }
-
-        $this->assertScheduled($events, 'war-counters:archive-stale', '0 * * * *', background: false, overlapMinutes: 55, oneServer: false);
     }
 
     #[Test]
@@ -91,14 +88,11 @@ class NexusScheduleRegistrarTest extends TestCase
         $events = $this->registeredEvents([
             'operations.features.coordination' => true,
             'federation.enabled' => true,
-            'milcom.v2_enabled' => true,
         ]);
 
         $this->assertScheduled($events, 'operations:reconcile', '* * * * *', background: false, overlapMinutes: 1);
         $this->assertTrue($this->findEvent($events, 'operations:reconcile')->filtersPass($this->app));
         $this->assertScheduled($events, SweepFederationOutboxJob::class, '* * * * *', background: false, overlapMinutes: 1);
-        $this->assertScheduled($events, ReconcileMilcomLifecycleJob::class, '* * * * *', background: false, overlapMinutes: 1);
-        $this->assertNull($this->findEventOrNull($events, 'war-counters:archive-stale'));
     }
 
     #[Test]

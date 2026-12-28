@@ -58,9 +58,7 @@ final class AdminNavigationCatalog
                 'Commerce & rewards' => 'o-shopping-bag',
             ]),
             $this->group('defense', 'Defense', 'o-shield-check', 'department', [
-                (bool) config('milcom.v2_enabled', true)
-                    ? $this->item('milcom', 'Milcom', 'o-command-line', route('admin.milcom.dashboard'), $this->request->routeIs('admin.milcom.*'), visible: $user->can('manage-war-room'), keywords: 'operations assignments', section: 'Operations')
-                    : $this->item('war-room', 'War room', 'o-command-line', route('admin.war-room'), $this->request->routeIs('admin.war-room', 'admin.war-plans.*', 'admin.war-counters.*'), visible: $user->can('manage-war-room'), keywords: 'plans counters', section: 'Operations'),
+                $this->item('milcom', 'Milcom', 'o-command-line', route('admin.milcom.dashboard'), $this->request->routeIs('admin.milcom.*'), visible: $user->can('manage-war-room'), keywords: 'operations assignments', section: 'Operations'),
                 $this->item('wars', 'Wars', 'o-bolt', route('admin.wars'), $this->request->routeIs('admin.wars'), visible: $user->can('view-wars'), keywords: 'conflicts attacks', section: 'Operations'),
                 $this->item('spy-campaigns', 'Spy campaigns', 'o-eye', route('admin.spy-campaigns.index'), $this->request->routeIs('admin.spy-campaigns.*'), visible: $user->can('view-spies'), keywords: 'espionage operations', section: 'Operations'),
                 $this->item('war-aid', 'War aid', 'o-heart', route('admin.war-aid'), $this->request->routeIs('admin.war-aid'), $pendingCounts['war_aid'] ?? 0, $user->can('view-war-aid'), 'reimbursement support', 'Member support'),

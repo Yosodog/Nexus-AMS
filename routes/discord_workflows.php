@@ -4,6 +4,7 @@ use App\Http\Controllers\API\Discord\AlertSubscriptionController as DiscordAlert
 use App\Http\Controllers\API\Discord\AuditController as DiscordAuditController;
 use App\Http\Controllers\API\Discord\BlockadeReliefController as DiscordBlockadeReliefController;
 use App\Http\Controllers\API\Discord\OperationsController;
+use App\Http\Controllers\API\Discord\RetiredMilcomController;
 use App\Http\Controllers\API\Discord\StaffController;
 use App\Http\Controllers\API\Discord\WorkflowController;
 use App\Http\Middleware\EnsureDiscordInteractionIdempotency;
@@ -23,7 +24,7 @@ Route::middleware([ValidateDiscordBotAPI::class, VerifyDiscordInteraction::class
         Route::get('/wars', [OperationsController::class, 'wars']);
         Route::get('/wars/counter', [OperationsController::class, 'warCounter']);
         Route::get('/wars/{war}/simulation', [OperationsController::class, 'warSimulation']);
-        Route::get('/war-assignments', [OperationsController::class, 'warAssignments']);
+        Route::any('/war-assignments/{path?}', RetiredMilcomController::class)->where('path', '.*');
         Route::get('/spy-assignments', [OperationsController::class, 'spyAssignments']);
         Route::get('/applications', [OperationsController::class, 'applications']);
         Route::get('/audits', [DiscordAuditController::class, 'index']);
@@ -47,7 +48,6 @@ Route::middleware([ValidateDiscordBotAPI::class, VerifyDiscordInteraction::class
             Route::post('/war-aid/review', [WorkflowController::class, 'reviewWarAid']);
             Route::post('/war-aid/confirm', [WorkflowController::class, 'confirmWarAid']);
             Route::post('/rebuilding/confirm', [WorkflowController::class, 'rebuildingConfirm']);
-            Route::post('/war-assignments/{type}/{id}/response', [OperationsController::class, 'respondToWarAssignment']);
             Route::post('/audits/{auditResult}/acknowledge', [DiscordAuditController::class, 'acknowledge']);
             Route::post('/audits/{auditResult}/snooze', [DiscordAuditController::class, 'snooze']);
             Route::post('/alerts', [DiscordAlertSubscriptionController::class, 'store']);

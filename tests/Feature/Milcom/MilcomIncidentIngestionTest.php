@@ -10,7 +10,6 @@ use App\Domain\Milcom\Enums\OperationType;
 use App\Domain\Milcom\Enums\PriorityTier;
 use App\Enums\DiscordQueueLane;
 use App\Events\WarDeclared;
-use App\Jobs\AutoPickCounterAssignmentsJob;
 use App\Jobs\GenerateMilcomRecommendationsJob;
 use App\Listeners\SendWarDeclaredDiscordNotification;
 use App\Models\Alliance;
@@ -44,7 +43,6 @@ class MilcomIncidentIngestionTest extends TestCase
 
         $this->configureDiscordQueueV2();
 
-        config()->set('milcom.v2_enabled', true);
         config()->set('services.nexus_api_token', 'testing-nexus-token');
         Queue::fake();
     }
@@ -77,9 +75,8 @@ class MilcomIncidentIngestionTest extends TestCase
         );
     }
 
-    public function test_v2_ingestion_does_not_recreate_legacy_counter_work_after_cutover(): void
+    public function test_ingestion_does_not_create_legacy_counter_work(): void
     {
-        SettingService::setWarCounterAutoCreationEnabled(true);
         [$friendlyAlliance, $enemyAlliance] = $this->alliances();
         $attacked = Nation::factory()->create(['alliance_id' => $friendlyAlliance->id]);
         $aggressor = Nation::factory()->create(['alliance_id' => $enemyAlliance->id]);
@@ -101,12 +98,10 @@ class MilcomIncidentIngestionTest extends TestCase
             'aggressor_nation_id' => $aggressor->id,
             'status' => 'draft',
         ]);
-        Queue::assertNotPushed(AutoPickCounterAssignmentsJob::class);
     }
 
     public function test_v2_incoming_war_queues_discord_alert_on_alerts_lane(): void
     {
-        config()->set('milcom.v1_enabled', false);
         SettingService::setDiscordWarAlertEnabled(true);
         SettingService::setDiscordWarAlertChannelId('123456789012345678');
         [$friendlyAlliance, $enemyAlliance] = $this->alliances();

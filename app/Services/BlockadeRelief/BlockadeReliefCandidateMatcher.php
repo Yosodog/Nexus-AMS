@@ -6,7 +6,7 @@ use App\Models\BlockadeReliefRequest;
 use App\Models\Nation;
 use App\Models\War;
 use App\Services\AllianceMembershipService;
-use App\Services\War\NationMatchService;
+use App\Services\NationMatchService;
 use Illuminate\Support\Collection;
 
 class BlockadeReliefCandidateMatcher

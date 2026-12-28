@@ -30,11 +30,8 @@ class GameRulesContractFixtureTest extends TestCase
         }
     }
 
-    public function test_v2_is_the_default_while_contract_verification_remains_visible(): void
+    public function test_contract_verification_remains_visible(): void
     {
-        $this->assertFalse(config('milcom.v1_enabled'));
-        $this->assertTrue(config('milcom.v2_requested'));
-        $this->assertTrue(config('milcom.v2_enabled'));
         $this->assertIsBool(config('milcom.game_rules.contract_verified'));
     }
 }

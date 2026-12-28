@@ -164,7 +164,7 @@ Nexus Setup installs Subs alongside Core by default, and it can also run on a se
 ## Stack
 
 - PHP 8.3 and Laravel 13
-- MySQL or compatible MariaDB (SQLite 3.35+ is also supported)
+- MySQL 8 or MariaDB 10.6+ (SQLite 3.35+ is also supported)
 - Blade and Livewire 3
 - Tailwind CSS 4, DaisyUI 5, and MaryUI 2
 - Vite 6
@@ -177,7 +177,7 @@ Requirements:
 - PHP 8.3 or later
 - Composer
 - Node.js 20 or later
-- MySQL 8 or compatible MariaDB (or, optionally, SQLite 3.35+ with the `pdo_sqlite` PHP extension)
+- MySQL 8 or MariaDB 10.6+ (or, optionally, SQLite 3.35+ with the `pdo_sqlite` PHP extension)
 - Redis is optional locally and recommended for production queue, cache, and session workloads
 
 ```bash
@@ -191,7 +191,7 @@ php artisan key:generate
 
 Edit `.env` before migrating: set `APP_URL`, the `DB_*` database settings, `PW_API_KEY`, `PW_API_MUTATION_KEY`, `PW_ALLIANCE_ID`, and `NEXUS_API_TOKEN`. Set `DISCORD_BOT_KEY` only if you are connecting a Discord bot. Do not commit `.env`.
 
-MySQL is the default. To opt into SQLite instead, set `DB_CONNECTION=sqlite`, remove the other `DB_*` connection lines, and create the database file before migrating (`touch database/database.sqlite`, or set `DB_DATABASE` to an absolute path). When SQLite is selected, the connection uses WAL mode and a 5-second busy timeout so the web server, queue worker, and scheduler can share the file; tune them with `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT`, and `DB_SYNCHRONOUS`.
+MySQL is the default. A MariaDB server works with either `DB_CONNECTION=mysql` or `DB_CONNECTION=mariadb`; CI runs the integration suite on MySQL 8.0, MariaDB 10.6, and MariaDB 11.4. To opt into SQLite instead, set `DB_CONNECTION=sqlite`, remove the other `DB_*` connection lines, and create the database file before migrating (`touch database/database.sqlite`, or set `DB_DATABASE` to an absolute path). When SQLite is selected, the connection uses WAL mode and a 5-second busy timeout so the web server, queue worker, and scheduler can share the file; tune them with `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT`, and `DB_SYNCHRONOUS`.
 
 On MySQL, `DB_EMULATE_PREPARES=true` makes PDO bind parameters client-side instead of using server-side prepared statements, which removes two of the three network round trips per query and the repeated column metadata. It is off by default, also disables multi-statement queries on the connection, and needs `php artisan config:cache` plus a restart of queue workers and PHP-FPM to take effect.
 

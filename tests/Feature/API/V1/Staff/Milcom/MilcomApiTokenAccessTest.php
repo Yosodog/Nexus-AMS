@@ -8,7 +8,6 @@ use App\Models\MilcomObjectiveRecommendation;
 use App\Models\MilcomOperation;
 use App\Models\Nation;
 use App\Models\User;
-use App\Models\WarPlan;
 use App\Support\Api\Docs\ApiDocRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\AssertsApiContract;
@@ -26,13 +25,6 @@ class MilcomApiTokenAccessTest extends FeatureTestCase
     private const READ = 'staff-military:read';
 
     private const WRITE = 'staff-military:write';
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config()->set('milcom.v2_enabled', true);
-    }
 
     public function test_a_read_token_can_read_but_cannot_write(): void
     {
@@ -183,25 +175,6 @@ class MilcomApiTokenAccessTest extends FeatureTestCase
             ->assertJsonPath('code', 'scope_missing');
     }
 
-    public function test_the_group_is_unavailable_to_tokens_while_military_operations_are_off(): void
-    {
-        $manager = $this->createMilcomManager();
-        $token = $this->createApiToken($manager, [self::READ, self::WRITE]);
-        config()->set('milcom.v2_requested', false);
-        config()->set('milcom.v2_enabled', false);
-
-        $this->withPlainApiToken($token)
-            ->getJson('/api/v1/milcom/dashboard')
-            ->assertServiceUnavailable()
-            ->assertJsonPath('error.code', 'milcom_v2_disabled');
-
-        $this->withPlainApiToken($token)
-            ->postJson('/api/v1/milcom/operations', ['name' => 'Refused plan'])
-            ->assertServiceUnavailable();
-
-        $this->assertDatabaseCount('milcom_operations', 0);
-    }
-
     public function test_a_token_cannot_change_an_operation_held_by_federation(): void
     {
         $manager = $this->createMilcomManager();
@@ -220,58 +193,16 @@ class MilcomApiTokenAccessTest extends FeatureTestCase
         $this->assertNull($operation->fresh()->completed_at);
     }
 
-    public function test_previous_war_room_reads_follow_the_same_scope_and_permission_rules(): void
-    {
-        config()->set('milcom.v1_enabled', true);
-        $manager = $this->createMilcomManager();
-        $adminWithoutPermission = $this->createVerifiedAdmin();
-        $this->attachDiscordAccount($adminWithoutPermission);
-        $plan = WarPlan::query()->create(['name' => 'Winter offensive']);
-        $uri = "/api/v1/war-plans/{$plan->id}/targets";
-
-        $this->withApiToken($manager, [self::READ])
-            ->getJson($uri)
-            ->assertOk()
-            ->assertJsonPath('targets', [])
-            ->assertJsonStructure(['targets', 'preferred_assignments_per_target']);
-
-        $this->withApiToken($manager, ['*'])->getJson($uri)->assertOk();
-
-        $this->withApiToken($manager, [self::WRITE])
-            ->getJson($uri)
-            ->assertForbidden()
-            ->assertJsonPath('code', 'scope_missing')
-            ->assertJsonPath('required_scope', self::READ);
-
-        $this->withApiToken($adminWithoutPermission, [self::READ])->getJson($uri)->assertForbidden();
-
-        $member = $this->createVerifiedUser();
-        $this->attachDiscordAccount($member);
-        $this->withApiToken($member, [self::READ])->getJson($uri)->assertForbidden();
-    }
-
-    public function test_previous_war_room_reads_are_gone_once_it_is_retired(): void
-    {
-        config()->set('milcom.v1_enabled', false);
-        $manager = $this->createMilcomManager();
-        $plan = WarPlan::query()->create(['name' => 'Winter offensive']);
-
-        $this->withApiToken($manager, [self::READ])
-            ->getJson("/api/v1/war-plans/{$plan->id}/targets")
-            ->assertGone()
-            ->assertJsonPath('error.code', 'legacy_milcom_gone');
-    }
-
     public function test_every_military_route_is_named_scoped_and_permission_checked(): void
     {
         $registry = app(ApiDocRegistry::class);
         $routes = collect($registry->publicRoutes())
-            ->filter(fn ($route, string $name): bool => str_starts_with($name, 'api.milcom.') || str_starts_with($name, 'api.admin.war-plans.'));
+            ->filter(fn ($route, string $name): bool => str_starts_with($name, 'api.milcom.'));
 
-        $this->assertCount(38, $routes);
+        $this->assertCount(34, $routes);
         $this->assertSame([], array_values(array_filter(
             $registry->unnamedPublicRouteUris(),
-            static fn (string $uri): bool => str_contains($uri, 'api/v1/milcom') || str_contains($uri, 'api/v1/war-plans'),
+            static fn (string $uri): bool => str_contains($uri, 'api/v1/milcom'),
         )));
 
         foreach ($routes as $name => $route) {
@@ -281,23 +212,21 @@ class MilcomApiTokenAccessTest extends FeatureTestCase
             $this->assertTrue($registry->isStaff($route), "Route [{$name}] is not administrator-only.");
             $this->assertFalse($registry->isDangerous($route), "Route [{$name}] must not be marked dangerous.");
 
-            if (str_starts_with($name, 'api.milcom.')) {
-                $this->assertSame(['manage-war-room'], $registry->permissionsFor($route), "Route [{$name}] does not require manage-war-room.");
-            }
+            $this->assertSame(['manage-war-room'], $registry->permissionsFor($route), "Route [{$name}] does not require manage-war-room.");
         }
     }
 
     public function test_every_military_route_is_documented(): void
     {
-        $this->assertApiRoutesDocumented('api.milcom.', 'api.admin.war-plans.');
+        $this->assertApiRoutesDocumented('api.milcom.');
     }
 
     public function test_documented_military_endpoints_give_runnable_examples(): void
     {
         $endpoints = collect(app(ApiDocRegistry::class)->endpoints())
-            ->filter(fn (array $endpoint): bool => str_starts_with($endpoint['name'], 'api.milcom.') || str_starts_with($endpoint['name'], 'api.admin.war-plans.'));
+            ->filter(fn (array $endpoint): bool => str_starts_with($endpoint['name'], 'api.milcom.'));
 
-        $this->assertCount(38, $endpoints);
+        $this->assertCount(34, $endpoints);
 
         foreach ($endpoints as $endpoint) {
             $this->assertNotSame($endpoint['name'], $endpoint['summary'], "Endpoint [{$endpoint['name']}] has no summary.");

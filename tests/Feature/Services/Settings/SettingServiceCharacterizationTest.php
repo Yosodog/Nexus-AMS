@@ -118,7 +118,6 @@ class SettingServiceCharacterizationTest extends TestCase
         $this->assertSame(SettingService::DEFAULT_DISCORD_CITY_TIER_BUCKET_SIZE, SettingService::getDiscordCityTierBucketSize());
         $this->assertSame('', SettingService::getDiscordWarRoomForumId());
         $this->assertSame('', SettingService::getDiscordWarRoomDefenseRoleId());
-        $this->assertTrue(SettingService::isWarCounterAutoCreationEnabled());
         $this->assertSame('', SettingService::getDiscordAllianceDepartureChannelId());
         $this->assertFalse(SettingService::isDiscordWarAlertEnabled());
         $this->assertFalse(SettingService::isDiscordAllianceDepartureEnabled());
@@ -142,7 +141,6 @@ class SettingServiceCharacterizationTest extends TestCase
         $persistedDefaults = [
             'require_discord_verification' => '0',
             'discord_war_room_defense_role_id' => '',
-            'war_counter_auto_creation_enabled' => '1',
             'beige_alerts_enabled' => '0',
             'require_mfa_all_users' => '0',
             'require_mfa_admins' => '0',

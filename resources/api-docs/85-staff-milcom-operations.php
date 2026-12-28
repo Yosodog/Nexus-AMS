@@ -92,7 +92,6 @@ return (static function (): array {
 
     $stale = 'The operation changed since you read it. `blockers[0].code` is `stale_generation` and `meta.generation_version` holds the current value. Read the operation again, then retry.';
     $held = 'Also returned while the operation is frozen by federation: `errors.federation_error` is then `federation_action_required`.';
-    $off = 'Military operations are switched off on this site (`error.code` is `milcom_v2_disabled` or `milcom_rules_contract_unverified`).';
 
     return [
         'key' => 'staff-milcom-operations',
@@ -140,7 +139,6 @@ return (static function (): array {
                 ],
                 'errors' => [
                     '422' => 'Validation failed, for example a name shorter than 3 characters or a deadline in the past.',
-                    '503' => $off,
                 ],
                 'notes' => [
                     'This response lists only the fields set at creation. Later responses include every column of the operation.',
@@ -177,7 +175,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $stale,
                     '422' => 'An alliance is on both sides, an ID does not exist, neither side has an alliance or nation, no targets were found, the operation is a counter, or the wave is already finalized (clone it to change targets). '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'Committing the scope raises `generation_version`. Use the value in `meta.generation_version` for your next write.',
@@ -196,7 +193,7 @@ return (static function (): array {
                     'links' => ['progress' => 'https://nexus.example/api/v1/milcom/recommendation-runs/57'],
                     'message' => 'Team building queued.',
                 ],
-                'errors' => ['409' => $stale, '422' => 'Validation failed. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'Validation failed. '.$held],
                 'notes' => ['Run this again after you edit an objective: teams built for an older `generation_version` cannot be approved.'],
             ],
             'api.milcom.operations.objectives.approve' => [
@@ -216,7 +213,6 @@ return (static function (): array {
                 ),
                 'errors' => [
                     '422' => 'Validation failed, for example an objective ID that does not exist. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'The call answers 200 even when every objective failed. Always read `data.failed`.',
@@ -235,7 +231,7 @@ return (static function (): array {
                     ['attempted_count' => 3, 'approved_count' => 2, 'skipped_count' => 1, 'remaining_count' => 1],
                     'Approved 2 targets. 1 target still need review.',
                 ),
-                'errors' => ['409' => $stale, '422' => 'The operation is a counter, or validation failed. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'The operation is a counter, or validation failed. '.$held],
                 'notes' => [
                     '`remaining_count` is how many objectives of the plan still wait for a decision after this call.',
                     '`data.failed` holds at most 100 rows; `meta.failure_details_truncated` is true when more were skipped than listed.',
@@ -255,7 +251,7 @@ return (static function (): array {
                     ['attempted_count' => 1, 'approved_count' => 1],
                     'Approved 1 target. They are ready to send to Discord.',
                 ),
-                'errors' => ['409' => $stale, '422' => 'The reason is missing or too short, or the operation is a counter. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'The reason is missing or too short, or the operation is a counter. '.$held],
             ],
             'api.milcom.operations.activate' => [
                 'summary' => 'Finalize the wave',
@@ -272,7 +268,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $stale,
                     '422' => 'Targets with a proposed team still need a decision, no target is approved yet, the operation is a counter, or it has already ended. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'Calling it again on an active operation changes nothing and answers 200.',
@@ -294,7 +289,7 @@ return (static function (): array {
                     ['attempted_count' => 2, 'dispatched_count' => 2],
                     'Queued rooms for 2 targets.',
                 ),
-                'errors' => ['422' => 'Validation failed, for example an objective ID that does not exist. '.$held, '503' => $off],
+                'errors' => ['422' => 'Validation failed, for example an objective ID that does not exist. '.$held],
                 'notes' => [
                     'The call answers 200 even when every objective failed. Always read `data.failed`.',
                     'For a plan, finalize the wave first. Otherwise each objective fails with the `wave_not_finalized` blocker.',
@@ -313,7 +308,7 @@ return (static function (): array {
                     ['attempted_count' => 3, 'dispatched_count' => 3],
                     'Queued rooms for 3 targets.',
                 ),
-                'errors' => ['409' => $stale, '422' => 'The operation is not an active plan: finalize the wave first. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'The operation is not an active plan: finalize the wave first. '.$held],
                 'notes' => ['When nothing is waiting, the call answers 200 with empty lists and the message "There are no approved targets waiting for a Discord room."'],
             ],
             'api.milcom.operations.deliver-in-game' => [
@@ -328,7 +323,7 @@ return (static function (): array {
                     'links' => [],
                     'message' => 'Queued 3 in-game assignments.',
                 ],
-                'errors' => ['409' => $stale, '422' => 'The wave is not finalized, or there are no approved assignments to send. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'The wave is not finalized, or there are no approved assignments to send. '.$held],
             ],
             'api.milcom.operations.complete' => [
                 'summary' => 'End an operation',
@@ -350,7 +345,7 @@ return (static function (): array {
                     'links' => ['self' => 'https://nexus.example/admin/milcom/archive/14'],
                     'message' => 'Operation ended. Its final history is ready.',
                 ],
-                'errors' => ['409' => $stale, '422' => 'A declared war is still being updated; wait and retry. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'A declared war is still being updated; wait and retry. '.$held],
                 'notes' => ['Calling it again on a completed or archived operation changes nothing and answers 200.'],
             ],
             'api.milcom.operations.archive' => [
@@ -374,7 +369,7 @@ return (static function (): array {
                     'links' => ['self' => 'https://nexus.example/admin/milcom/archive'],
                     'message' => 'Plan archived.',
                 ],
-                'errors' => ['409' => $stale, '422' => 'The operation is not completed yet. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'The operation is not completed yet. '.$held],
             ],
             'api.milcom.operations.clone' => [
                 'summary' => 'Start the next wave',
@@ -405,7 +400,7 @@ return (static function (): array {
                     'links' => ['self' => 'https://nexus.example/admin/milcom/plans/15'],
                     'message' => 'New wave created.',
                 ],
-                'errors' => ['409' => $stale, '422' => 'Validation failed. '.$held, '503' => $off],
+                'errors' => ['409' => $stale, '422' => 'Validation failed. '.$held],
                 'notes' => [
                     'Send the `generation_version` of the operation you are copying. `meta.generation_version` in the answer belongs to the new operation.',
                     'The answer can also carry the `alliances`, `nations` and `objectives` of the source operation that were loaded while copying. Read the new operation by its `id` instead of relying on them.',

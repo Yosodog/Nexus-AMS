@@ -193,11 +193,7 @@
                             @endcan
 
                             @can('manage-war-room')
-                                @if (config('milcom.v2_enabled', false))
-                                    <x-admin.settings-link :href="route('admin.milcom.settings')" category="Defense" title="Milcom settings" description="War-planning settings." keywords="war room Discord defense" external />
-                                @else
-                                    <x-admin.settings-link :href="route('admin.war-room') . '#war-room-settings'" category="Defense" title="War room settings" description="Discord channel, forum, role, and automatic room creation." keywords="milcom war planning" external />
-                                @endif
+                                <x-admin.settings-link :href="route('admin.milcom.settings')" category="Defense" title="Milcom settings" description="War-planning settings." keywords="war room Discord defense" external />
                             @endcan
 
                             @can('manage-custom-pages')

@@ -101,6 +101,10 @@ return [
             'strict' => true,
             'timezone' => env('DB_TIMEZONE', '+00:00'),
             'engine' => null,
+            'dump' => [
+                'useSingleTransaction' => true,
+                'skipLockTables' => true,
+            ],
             'options' => $mysqlOptions,
         ],
 

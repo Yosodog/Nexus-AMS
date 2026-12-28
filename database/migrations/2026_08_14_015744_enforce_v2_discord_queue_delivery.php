@@ -72,11 +72,11 @@ return new class extends Migration
                 ->update(['lane' => $lane]);
         }
 
-        $driver = DB::getDriverName();
-        $boundScopeExpression = $driver === 'mysql'
+        $usesMySqlFamily = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
+        $boundScopeExpression = $usesMySqlFamily
             ? "concat(connection_id, ':', connection_generation)"
             : "connection_id || ':' || connection_generation";
-        $historicalScopeExpression = $driver === 'mysql'
+        $historicalScopeExpression = $usesMySqlFamily
             ? "concat('historical:', id)"
             : "'historical:' || id";
         DB::table('discord_queue')
@@ -97,7 +97,7 @@ return new class extends Migration
             $table->string('dedupe_scope', 80)->change();
         });
 
-        if ($driver === 'mysql') {
+        if ($usesMySqlFamily) {
             DB::statement(<<<'SQL'
                 ALTER TABLE discord_queue
                 ADD CONSTRAINT discord_queue_v2_lane_check
@@ -125,9 +125,9 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (DB::getDriverName() === 'mysql') {
-            DB::statement('ALTER TABLE discord_queue DROP CHECK discord_queue_v2_active_binding_check');
-            DB::statement('ALTER TABLE discord_queue DROP CHECK discord_queue_v2_lane_check');
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement('ALTER TABLE discord_queue DROP CONSTRAINT discord_queue_v2_active_binding_check');
+            DB::statement('ALTER TABLE discord_queue DROP CONSTRAINT discord_queue_v2_lane_check');
         }
 
         Schema::table('discord_queue', function (Blueprint $table) {

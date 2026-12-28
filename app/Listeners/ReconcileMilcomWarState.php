@@ -14,10 +14,6 @@ class ReconcileMilcomWarState
 
     public function handle(WarAttackRecorded|WarDeclared|WarStateChanged $event): void
     {
-        if (! (bool) config('milcom.v2_enabled', true)) {
-            return;
-        }
-
         if (! Schema::hasTable('milcom_assignments')) {
             return;
         }

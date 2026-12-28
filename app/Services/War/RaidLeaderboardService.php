@@ -180,7 +180,7 @@ class RaidLeaderboardService
                             });
                     });
             })
-            ->groupByRaw('IFNULL(NULLIF(victor, 0), att_id)')
+            ->groupBy('winner_id')
             ->get();
     }
 

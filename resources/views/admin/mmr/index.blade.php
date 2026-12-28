@@ -519,6 +519,25 @@
                                     $have = $signIn->$unit;
                                     $min = $required[$unit];
                                     $meets = $have >= $min;
+                                    
+                                    switch($unit)
+                                    {
+                                        case 'soldiers':
+                                            $max = $nation->num_cities * 15000;
+                                            break;
+                                        case 'tanks':
+                                            $max = $nation->num_cities * 1250;
+                                            break;
+                                        case 'aircraft':
+                                            $max = $nation->num_cities * 75;
+                                            break;
+                                        case 'ships':
+                                            $max = $nation->num_cities * 15;
+                                            break;
+                                        default:
+                                            $max = 1;
+                                            break;
+                                    }
                                 @endphp
                                 <td class="{{ ! $meets ? 'bg-error/10 text-error' : ($min === 0 ? 'nexus-text-muted' : '') }}">
                                     <span
@@ -527,7 +546,10 @@
                                         tabindex="0"
                                         aria-label="{{ number_format($have) }} available; {{ number_format($min) }} required"
                                     >
-                                        {{ number_format($have) }}
+                                        {{ number_format($have) }} 
+                                    @if ($unit != 'missiles' && $unit != 'nukes' && $unit != 'spies')
+                                        ({{ number_format(($have / $max) * 100, 2) }}%)
+                                    @endif
                                     </span>
                                 </td>
                             @endforeach

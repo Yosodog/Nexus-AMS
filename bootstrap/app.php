@@ -10,7 +10,6 @@ use App\Http\Middleware\ApplySeoRobotsHeaders;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforceTrustedHost;
 use App\Http\Middleware\PreventDisabledUsers;
-use App\Http\Middleware\RejectLegacyMilcomMutations;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\UpdateLastActive;
 use App\Support\Api\ApiError;
@@ -65,13 +64,11 @@ return Application::configure(basePath: dirname(__DIR__))
             AssignRequestId::class,
         ]);
         $middleware->appendToGroup('web', [
-            RejectLegacyMilcomMutations::class,
             UpdateLastActive::class,
             PreventDisabledUsers::class,
             SecurityHeaders::class,
         ]);
         $middleware->appendToGroup('api', [
-            RejectLegacyMilcomMutations::class,
             PreventDisabledUsers::class,
         ]);
     })
@@ -113,7 +110,6 @@ return Application::configure(basePath: dirname(__DIR__))
             || $request->is('api/v1/discord/applications/confirm')
             || $request->is('api/v1/discord/link/preview')
             || $request->is('api/v1/discord/link/confirm')
-            || $request->is('api/v1/discord/war-counters/*')
             || $request->is('api/v1/discord/milcom/*')
             || $request->is('api/v1/discord/offshores/sweep-primary');
         $appName = trim((string) config('app.name', 'Laravel')) ?: 'Laravel';

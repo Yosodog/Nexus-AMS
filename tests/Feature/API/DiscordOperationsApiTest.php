@@ -10,7 +10,6 @@ use App\Enums\SpyAssignmentStatus;
 use App\Enums\SpyCampaignStatus;
 use App\Enums\SpyOperationType;
 use App\Enums\SpyRoundStatus;
-use App\Http\Middleware\RejectLegacyMilcomMutations;
 use App\Models\Application;
 use App\Models\DiscordAccount;
 use App\Models\DiscordQueue;
@@ -20,8 +19,6 @@ use App\Models\SpyCampaign;
 use App\Models\SpyRound;
 use App\Models\User;
 use App\Models\War;
-use App\Models\WarCounter;
-use App\Models\WarCounterAssignment;
 use App\Services\Discord\ApplicationDiscordStatusProjection;
 use App\Services\RaidFinderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,81 +58,6 @@ class DiscordOperationsApiTest extends TestCase
             'discord_id' => self::DISCORD_ID,
             'unlinked_at' => null,
         ]);
-    }
-
-    public function test_war_counter_requires_a_nation_id(): void
-    {
-        $this->withoutMiddleware(RejectLegacyMilcomMutations::class);
-
-        $this->withHeaders($this->headers())
-            ->getJson('/api/v1/discord/me/wars/counter')
-            ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'validation_error')
-            ->assertJsonPath('error.details.nation_id.0', 'The nation id field is required.')
-            ->assertJsonPath('meta.contract_version', 1);
-    }
-
-    public function test_accessible_open_war_counter_returns_contract_one_and_documented_fields(): void
-    {
-        $this->withoutMiddleware(RejectLegacyMilcomMutations::class);
-
-        $aggressor = Nation::factory()->create();
-        $counter = WarCounter::query()->create([
-            'aggressor_nation_id' => $aggressor->id,
-            'status' => 'active',
-            'team_size' => 3,
-            'war_declaration_type' => 'ordinary',
-        ]);
-        WarCounterAssignment::query()->create([
-            'war_counter_id' => $counter->id,
-            'friendly_nation_id' => $this->nation->id,
-            'status' => 'assigned',
-        ]);
-
-        $response = $this->withHeaders($this->headers())
-            ->getJson('/api/v1/discord/me/wars/counter?nation_id='.$aggressor->id)
-            ->assertOk()
-            ->assertJsonPath('meta.contract_version', 1)
-            ->assertJsonPath('data.items.0.id', $counter->id)
-            ->assertJsonPath('data.items.0.status', 'active')
-            ->assertJsonPath('data.items.0.type', 'ordinary')
-            ->assertJsonPath('data.items.0.target.id', $aggressor->id)
-            ->assertJsonPath('data.items.0.target.nation_name', $aggressor->nation_name)
-            ->assertJsonPath('data.items.0.team_size', 3)
-            ->assertJsonPath('data.items.0.assigned_nation_ids.0', $this->nation->id)
-            ->assertJsonPath(
-                'data.items.0.deep_link_path',
-                route('admin.war-counters.show', ['counter' => $counter], absolute: false),
-            );
-
-        $this->assertEqualsCanonicalizing([
-            'id',
-            'status',
-            'type',
-            'target',
-            'team_size',
-            'assigned_nation_ids',
-            'deep_link_path',
-        ], array_keys($response->json('data.items.0')));
-    }
-
-    public function test_war_counter_returns_counter_not_found_when_actor_cannot_access_open_counter(): void
-    {
-        $this->withoutMiddleware(RejectLegacyMilcomMutations::class);
-
-        $aggressor = Nation::factory()->create();
-        WarCounter::query()->create([
-            'aggressor_nation_id' => $aggressor->id,
-            'status' => 'active',
-            'team_size' => 3,
-            'war_declaration_type' => 'ordinary',
-        ]);
-
-        $this->withHeaders($this->headers())
-            ->getJson('/api/v1/discord/me/wars/counter?nation_id='.$aggressor->id)
-            ->assertNotFound()
-            ->assertJsonPath('error.code', 'counter_not_found')
-            ->assertJsonPath('meta.contract_version', 1);
     }
 
     public function test_war_simulation_returns_participant_payload(): void

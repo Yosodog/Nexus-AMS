@@ -172,7 +172,7 @@ return [
         'staff-military:read' => [
             'audience' => 'staff',
             'label' => 'Military (read)',
-            'description' => 'Read wars, raids, war aid, rebuilding, spy campaigns, war plans, counters and military operations.',
+            'description' => 'Read wars, raids, war aid, rebuilding, spy campaigns and military operations.',
         ],
         'staff-military:write' => [
             'audience' => 'staff',
@@ -215,7 +215,6 @@ return [
         'api.v1.simulators.*',
         'api.v1.staff.members.index',
         'api.raid-finder.*',
-        'api.admin.war-plans.*',
         'api.milcom.*',
         'api.v1.meta.*',
     ],

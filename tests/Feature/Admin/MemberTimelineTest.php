@@ -77,7 +77,6 @@ class MemberTimelineTest extends TestCase
 
     public function test_high_value_sources_have_timeline_parity_without_unsafe_payloads(): void
     {
-        config()->set('milcom.v2_enabled', true);
         $viewer = $this->createAdmin($this->allTimelinePermissions());
         $fixture = $this->createFullFixture($viewer);
         $result = app(MemberTimelineService::class)->forNation($fixture['nation'], $viewer);
@@ -143,7 +142,6 @@ class MemberTimelineTest extends TestCase
 
     public function test_permission_matrix_scopes_categories_and_source_queries_independently(): void
     {
-        config()->set('milcom.v2_enabled', true);
         $fixtureOwner = $this->createAdmin($this->allTimelinePermissions());
         $fixture = $this->createFullFixture($fixtureOwner);
         $service = app(MemberTimelineService::class);
@@ -244,7 +242,6 @@ class MemberTimelineTest extends TestCase
 
     public function test_sensitive_columns_and_message_bodies_are_never_selected_or_rendered(): void
     {
-        config()->set('milcom.v2_enabled', true);
         $viewer = $this->createAdmin($this->allTimelinePermissions());
         $fixture = $this->createFullFixture($viewer);
         [, $queries] = $this->captureQueries(
@@ -283,7 +280,6 @@ class MemberTimelineTest extends TestCase
 
     public function test_overlapping_milcom_events_win_deduplication_deterministically(): void
     {
-        config()->set('milcom.v2_enabled', true);
         $viewer = $this->createAdmin(['view-members', 'manage-war-room']);
         $fixture = $this->createFullFixture($viewer);
         $result = app(MemberTimelineService::class)->forNation(
@@ -353,7 +349,6 @@ class MemberTimelineTest extends TestCase
 
     public function test_full_projection_stays_within_a_fixed_query_budget(): void
     {
-        config()->set('milcom.v2_enabled', true);
         $viewer = $this->createAdmin($this->allTimelinePermissions());
         $fixture = $this->createFullFixture($viewer);
         [$result, $queries] = $this->captureQueries(

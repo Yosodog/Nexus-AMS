@@ -121,7 +121,6 @@ return (static function (): array {
     $stale = 'The operation changed since you read it. `blockers[0].code` is `stale_generation` and `meta.generation_version` holds the current value. Read the objective again, then retry.';
     $preflight = 'The final checks failed. `blockers` lists what stops the approval (each with a `code` and a `message`) and `warnings` lists what an `override_reason` would accept.';
     $held = 'Also returned while the operation is frozen by federation: `errors.federation_error` is then `federation_action_required`.';
-    $off = 'Military operations are switched off on this site (`error.code` is `milcom_v2_disabled` or `milcom_rules_contract_unverified`).';
 
     return [
         'key' => 'staff-milcom-objectives',
@@ -154,7 +153,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $stale,
                     '422' => 'The objective is already approved, dispatched or finished, or the minimum team size is larger than the desired size. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => ['This raises `generation_version`. Teams built before the change are no longer current: start a new recommendation run before approving anything in this operation.'],
             ],
@@ -172,7 +170,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $preflight.' A stale `generation_version` is also a 409, with the `stale_generation` blocker.',
                     '422' => 'Validation failed. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'Common blocker codes: `no_assignments`, `minimum_team_depth`, `recommendation_not_current` (build the teams again), `warning_override_required` (send an `override_reason`), `partial_counter_requires_reason`, and game-rule blockers such as `target_beige`. An override reason never bypasses a game rule.',
@@ -200,7 +197,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $preflight.' For a plan that is not finalized yet the blocker is `wave_not_finalized`. A stale `generation_version` is also a 409.',
                     '422' => 'No Discord war room forum is set for the operation, or validation failed. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'Calling it again returns the same `dispatch` and does not create a second room.',
@@ -222,7 +218,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $stale,
                     '422' => 'The objective is already approved or dispatched, the team has locked or reserved nations that must be removed first, or that alternative no longer exists. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => ['This raises `generation_version` for the whole operation. Other teams stay approvable.'],
             ],
@@ -245,7 +240,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => 'The nation cannot attack this target (`blockers` says why), or the `generation_version` is stale.',
                     '422' => 'The objective is already approved, the nation does not exist, or it replaces a nation whose slot is reserved. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'This raises `generation_version` for the whole operation. Other teams stay approvable.',
@@ -273,7 +267,6 @@ return (static function (): array {
                     '404' => 'The assignment does not belong to this objective.',
                     '409' => $stale,
                     '422' => 'The Discord room for this target already exists, or the reason is missing or too short. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => [
                     'Send the fields as a JSON body on the DELETE request.',
@@ -302,7 +295,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $stale,
                     '422' => 'A war has already started or finished for this target, or the reason is missing or too short. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => ['The returned objective can also carry its `operation`, loaded while cancelling.'],
             ],
@@ -316,7 +308,6 @@ return (static function (): array {
                 'errors' => [
                     '409' => $stale,
                     '422' => 'There is no failed Discord room to retry, the target is already finished, or the retry is no longer available. '.$held,
-                    '503' => $off,
                 ],
                 'notes' => ['Read the objective to see whether a retry is possible: its `dispatch.can_retry` is true only for a failed room.'],
             ],

@@ -25,7 +25,6 @@ class MilcomRaidPolicyAlertTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('milcom.v2_enabled', true);
         SettingService::setTopRaidable(1);
     }
 

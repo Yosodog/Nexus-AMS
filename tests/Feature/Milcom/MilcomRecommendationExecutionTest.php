@@ -9,7 +9,6 @@ use App\Domain\Milcom\Enums\OperationStatus;
 use App\Domain\Milcom\Enums\OperationType;
 use App\Domain\Milcom\Enums\RecommendationRunStatus;
 use App\Domain\Milcom\ReadinessRefreshResult;
-use App\Jobs\GenerateMilcomRecommendationsJob;
 use App\Models\Alliance;
 use App\Models\MilcomAssignment;
 use App\Models\MilcomIncident;
@@ -367,19 +366,6 @@ class MilcomRecommendationExecutionTest extends TestCase
                 ->firstOrFail()
                 ->factor_explanations['members'],
         );
-    }
-
-    public function test_an_already_accepted_job_runs_even_if_the_worker_has_stale_feature_flag_config(): void
-    {
-        $operation = $this->createMilcomOperation();
-        $run = $this->createQueuedRun($operation->id, null);
-        config()->set('milcom.v2_enabled', false);
-        $engine = $this->mock(RecommendationEngine::class);
-        $engine->shouldReceive('execute')
-            ->once()
-            ->withArgs(fn (MilcomRecommendationRun $received): bool => $received->is($run));
-
-        (new GenerateMilcomRecommendationsJob($run->id))->handle($engine);
     }
 
     private function createQueuedRun(int $operationId, ?int $objectiveId): MilcomRecommendationRun

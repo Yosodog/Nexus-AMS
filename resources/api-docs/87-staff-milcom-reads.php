@@ -178,7 +178,6 @@ return (static function (): array {
 
     $limit = static fn (int $default): array => ['type' => 'integer', 'description' => 'Rows per page, 1 to 50.', 'default' => $default];
     $cursor = ['type' => 'string', 'description' => 'Value of `meta.next_cursor` or `meta.previous_cursor` from the previous page.'];
-    $off = 'Military operations are switched off on this site (`error.code` is `milcom_v2_disabled` or `milcom_rules_contract_unverified`).';
 
     return [
         'key' => 'staff-milcom-reads',
@@ -241,7 +240,6 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['503' => $off],
                 'notes' => [
                     'Exception types: `counter` (a member was attacked and has no counter team), `coverage` (a critical target is short of attackers), `discord` (a war room failed to create), `conflict` (a nation is over its attack slots) and `raid_policy` (a member declared a war the raid rules forbid).',
                     'The fields of an exception differ by type. `url` is a staff web page, or the in-game war timeline for `raid_policy`.',
@@ -270,7 +268,7 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['422' => 'Neither `q` nor `ids` was sent, or `q` is shorter than 2 characters.', '503' => $off],
+                'errors' => ['422' => 'Neither `q` nor `ids` was sent, or `q` is shorter than 2 characters.'],
                 'notes' => ['`member_count` counts full members only, not applicants.'],
             ],
             'api.milcom.operations.index' => [
@@ -288,7 +286,6 @@ return (static function (): array {
                     'meta' => [...$cursorMeta, 'per_page' => 25],
                     'links' => $cursorLinks,
                 ],
-                'errors' => ['503' => $off],
                 'notes' => [
                     '`objectives_attention` counts objectives still waiting for a decision (`pending`, `review` or `blocked`).',
                     '`coverage_percent` is assigned attackers against the attackers wanted across all objectives.',
@@ -326,7 +323,7 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['404' => 'No operation has this ID.', '503' => $off],
+                'errors' => ['404' => 'No operation has this ID.'],
                 'notes' => [
                     'Take `operation.generation_version` from here for your next write.',
                     '`finalize_review_required` must reach 0 before the wave can be finalized. `auto_hold_on_finalize` is how many targets without a team will be moved to hold when you finalize.',
@@ -354,7 +351,7 @@ return (static function (): array {
                     'meta' => [...$cursorMeta, 'next_cursor' => 'eyJwcmlvcml0eV9zY29yZSI6NzEuNSwiaWQiOjIzMX0'],
                     'links' => ['next' => 'https://nexus.example/api/v1/milcom/operations/14/objectives?cursor=eyJwcmlvcml0eV9zY29yZSI6NzEuNSwiaWQiOjIzMX0', 'previous' => null],
                 ],
-                'errors' => ['404' => 'No operation has this ID.', '503' => $off],
+                'errors' => ['404' => 'No operation has this ID.'],
                 'notes' => [
                     'Without `filter` you only get objectives that need attention. Send `filter=all` to get every objective.',
                     'Military counts on `target` are null in this list. Read one objective to get the counts from the latest recommendation run.',
@@ -375,7 +372,7 @@ return (static function (): array {
                     'meta' => $cursorMeta,
                     'links' => $cursorLinks,
                 ],
-                'errors' => ['404' => 'No operation has this ID.', '503' => $off],
+                'errors' => ['404' => 'No operation has this ID.'],
                 'notes' => ['Rows do not say which objective they belong to. To see teams per target, list the objectives or read one objective.'],
             ],
             'api.milcom.objectives.show' => [
@@ -387,7 +384,7 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['404' => 'No objective has this ID.', '503' => $off],
+                'errors' => ['404' => 'No objective has this ID.'],
                 'notes' => [
                     'Military counts here are the snapshot the recommendation run used, not live numbers. `recommendation.snapshot_at` says how old they are.',
                     'The position of an entry in `recommendation.alternatives` is the `alternative_index` used to switch teams.',
@@ -414,7 +411,6 @@ return (static function (): array {
                     'meta' => $cursorMeta,
                     'links' => $cursorLinks,
                 ],
-                'errors' => ['503' => $off],
                 'notes' => [
                     'Incident statuses: `new`, `covered_by_plan` (the aggressor is already a target in a plan), `countering`, `resolved`, `ignored`.',
                     '`objective` is null when no counter was opened, for example while counter monitoring is off.',
@@ -439,7 +435,7 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['404' => 'No incident has this ID.', '503' => $off],
+                'errors' => ['404' => 'No incident has this ID.'],
                 'notes' => ['To act on the counter, use the objective endpoints with `objective.id` and the `generation_version` in `objective.operation`.'],
             ],
             'api.milcom.recommendation-runs.show' => [
@@ -459,7 +455,7 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['404' => 'No run has this ID.', '503' => $off],
+                'errors' => ['404' => 'No run has this ID.'],
                 'notes' => [
                     'Run statuses: `queued`, `running`, `succeeded`, `failed`, `superseded` (a newer run replaced it).',
                     'Poll every few seconds. Requests count against your normal rate limit.',
@@ -480,7 +476,6 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['503' => $off],
                 'notes' => [
                     'This list has no cursor. Page through it with `after_id`.',
                     '`source` says what caused the event, for example `officer`, `system` or `game`. `payload` differs by event type.',
@@ -497,7 +492,7 @@ return (static function (): array {
                     'links' => [],
                     'message' => 'Raid-policy alert dismissed.',
                 ],
-                'errors' => ['404' => 'No event has this ID.', '422' => 'The event is not a raid-policy alert.', '503' => $off],
+                'errors' => ['404' => 'No event has this ID.', '422' => 'The event is not a raid-policy alert.'],
                 'notes' => ['Dismissing twice is safe: the answer keeps the first officer and time.'],
             ],
             'api.milcom.archive.legacy.show' => [
@@ -520,7 +515,7 @@ return (static function (): array {
                     'meta' => $generated,
                     'links' => [],
                 ],
-                'errors' => ['404' => 'The type is not `plans` or `counters`, or nothing has this ID.', '503' => $off],
+                'errors' => ['404' => 'The type is not `plans` or `counters`, or nothing has this ID.'],
                 'notes' => ['For `counters` the answer has `aggressor` (`id`, `nation_name`, `leader_name`), `status`, `summary`, `assignments_count`, `discord_channel_id` and `archived_at` instead.'],
             ],
         ],

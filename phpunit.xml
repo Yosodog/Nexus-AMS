@@ -46,7 +46,6 @@
         <env name="FEDERATION_LINKING_ENABLED" value="false"/>
         <env name="FEDERATION_PUBLISHING_ENABLED" value="false"/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="MILCOM_V1_ENABLED" value="false"/>
         <env name="NEXUS_API_TOKEN" value="testing-nexus-token"/>
         <env name="NEXUS_MANAGED" value="false"/>
         <env name="NEXUS_RELEASE_ID" value="test-release"/>

@@ -22,13 +22,6 @@ class MilcomPerformanceBudgetTest extends TestCase
     use BuildsMilcomFixtures;
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config()->set('milcom.v2_enabled', true);
-    }
-
     public function test_large_lists_return_only_fifty_rows_and_compact_json(): void
     {
         $manager = $this->createMilcomManager();

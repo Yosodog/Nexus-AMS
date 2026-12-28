@@ -74,7 +74,7 @@ class ApiContractTest extends FeatureTestCase
                 $this->assertTrue($registry->isStaff($route), "Route [{$name}] is under /admin without the staff stack.");
             }
 
-            if (! $registry->isStaff($route) || str_starts_with($name, 'api.milcom.') || str_starts_with($name, 'api.admin.war-plans.')) {
+            if (! $registry->isStaff($route) || str_starts_with($name, 'api.milcom.')) {
                 continue;
             }
 

@@ -60,6 +60,8 @@ use App\Services\TenantCallbacks\HttpTenantCallbackTransport;
 use App\Services\TenantControl\HttpBootstrapTokenIntrospector;
 use App\Support\Api\ApiError;
 use App\Support\Api\ApiScopes;
+use App\Support\Database\MariaDbConnector;
+use App\Support\Database\MySqlConnector;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
@@ -88,6 +90,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind('db.connector.mysql', MySqlConnector::class);
+        $this->app->bind('db.connector.mariadb', MariaDbConnector::class);
         $this->app->bind(FortifyPasswordResetLinkController::class, AppPasswordResetLinkController::class);
         $this->app->bind(BootstrapTokenIntrospector::class, HttpBootstrapTokenIntrospector::class);
         $this->app->bind(TenantCallbackTransport::class, HttpTenantCallbackTransport::class);

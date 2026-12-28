@@ -246,7 +246,7 @@ class WorldReferenceTest extends TestCase
         );
 
         $this->assertNotNull($column);
-        $this->assertSame('bigint unsigned', $column->column_type);
+        $this->assertSame('bigint unsigned', preg_replace('/^bigint\(\d+\)/', 'bigint', $column->column_type));
         $this->assertSame('YES', $column->is_nullable);
         $this->assertGreaterThanOrEqual(1, (int) $indexCount);
     }

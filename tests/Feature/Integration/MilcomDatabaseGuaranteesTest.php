@@ -36,7 +36,6 @@ class MilcomDatabaseGuaranteesTest extends MySqlIntegrationTestCase
     {
         parent::setUp();
 
-        config()->set('milcom.v2_enabled', true);
         config()->set('milcom.game_rules.base_offensive_slots', 1);
         config()->set('milcom.game_rules.offensive_slot_projects', []);
     }
