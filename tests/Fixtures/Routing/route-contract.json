@@ -10767,6 +10767,51 @@
     {
         "domain": null,
         "method": "GET|HEAD",
+        "uri": "admin/grants/repayments",
+        "name": "admin.grants.repayments",
+        "action": "App\\Http\\Controllers\\Admin\\GrantRepaymentController@index",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "POST",
+        "uri": "admin/grants/repayments/resolve",
+        "name": "admin.grants.repayments.resolve",
+        "action": "App\\Http\\Controllers\\Admin\\GrantRepaymentController@resolve",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "POST",
+        "uri": "admin/grants/repayments/policy/{program}",
+        "name": "admin.grants.repayments.policy",
+        "action": "App\\Http\\Controllers\\Admin\\GrantRepaymentController@updatePolicy",
+        "middleware": [
+            "web",
+            "Illuminate\\Auth\\Middleware\\Authenticate",
+            "App\\Http\\Middleware\\EnsureUserIsVerified",
+            "App\\Http\\Middleware\\DiscordVerifiedMiddleware",
+            "App\\Http\\Middleware\\EnsureMfaConfigured",
+            "App\\Http\\Middleware\\AdminMiddleware"
+        ]
+    },
+    {
+        "domain": null,
+        "method": "GET|HEAD",
         "uri": "admin/loans",
         "name": "admin.loans",
         "action": "App\\Http\\Controllers\\Admin\\LoansController@index",

@@ -15,6 +15,7 @@ use App\Models\TradePrice;
 use App\Models\User;
 use App\Models\War;
 use App\Services\AllianceMembershipService;
+use App\Services\GrantRepayments\FormerMemberDebtReport;
 use App\Services\PendingRequestsService;
 use App\Services\PWHelperService;
 use Carbon\Carbon;
@@ -84,6 +85,7 @@ class DashboardController extends Controller
             'workQueueComplete' => $workQueue['complete'],
             'workQueueCanView' => $workQueue['can_view'],
             'workQueueUnavailable' => $workQueue['unavailable'],
+            'formerMemberDebts' => app(FormerMemberDebtReport::class)->forStaff($user),
         ]));
     }
 

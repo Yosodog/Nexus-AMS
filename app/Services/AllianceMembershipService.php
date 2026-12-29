@@ -36,6 +36,22 @@ class AllianceMembershipService
     }
 
     /**
+     * Every alliance that is ours, including offshores that are switched off in Nexus.
+     *
+     * Use this to decide who has left. Switching an offshore off removes it from getAllianceIds()
+     * but does not mean its nations left.
+     *
+     * @return Collection<int, int>
+     */
+    public function getAllianceIdsWithDisabledOffshores(): Collection
+    {
+        return $this->getAllianceIds()
+            ->merge(Offshore::query()->pluck('alliance_id')->filter()->map(fn ($id) => (int) $id))
+            ->unique()
+            ->values();
+    }
+
+    /**
      * Retrieve the configured primary alliance ID.
      */
     public function getPrimaryAllianceId(): int

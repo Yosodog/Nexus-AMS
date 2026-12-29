@@ -106,6 +106,7 @@
                     <span class="text-lg">You have already received this grant.</span>
                     </div>
                 @else
+                    @include('grants.partials.repayment-notice')
                     <x-utils.card title="Apply for this grant" extraClasses="shadow-sm border border-base-300">
                         <form method="POST" action="{{ route('grants.apply', $grant->slug) }}" id="grant-application-form" class="space-y-4">
                             @csrf

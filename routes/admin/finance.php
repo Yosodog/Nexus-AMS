@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AllianceFinanceController;
 use App\Http\Controllers\Admin\CityController;
 use App\Http\Controllers\Admin\CityGrantController;
 use App\Http\Controllers\Admin\GrantController as AdminGrantController;
+use App\Http\Controllers\Admin\GrantRepaymentController;
 use App\Http\Controllers\Admin\GrowthCirclesController as AdminGrowthCirclesController;
 use App\Http\Controllers\Admin\LoansController;
 use App\Http\Controllers\Admin\LotteryController as AdminLotteryController;
@@ -166,6 +167,15 @@ Route::post('/grants/deny/{application}', [AdminGrantController::class, 'denyApp
     'admin.grants.deny'
 )
     ->middleware(BlockWhenPWDown::class);
+
+// Grant repayments
+Route::get('/grants/repayments', [GrantRepaymentController::class, 'index'])->name('admin.grants.repayments');
+Route::post('/grants/repayments/resolve', [GrantRepaymentController::class, 'resolve'])->name(
+    'admin.grants.repayments.resolve'
+);
+Route::post('/grants/repayments/policy/{program}', [GrantRepaymentController::class, 'updatePolicy'])->name(
+    'admin.grants.repayments.policy'
+);
 
 // Loan
 Route::get('/loans', [LoansController::class, 'index'])->name('admin.loans');

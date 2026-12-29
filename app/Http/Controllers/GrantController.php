@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\GrantRepaymentProgram;
 use App\Http\Requests\ApplyGrantRequest;
 use App\Models\Grants;
+use App\Services\GrantRepayments\GrantStayPolicy;
 use App\Services\GrantService;
 use App\Services\MemberGrantService;
 use Illuminate\Contracts\View\Factory;
@@ -15,7 +17,10 @@ use Throwable;
 
 class GrantController extends Controller
 {
-    public function __construct(private readonly MemberGrantService $memberGrantService) {}
+    public function __construct(
+        private readonly MemberGrantService $memberGrantService,
+        private readonly GrantStayPolicy $stayPolicy,
+    ) {}
 
     public function history(): View
     {
@@ -43,7 +48,9 @@ class GrantController extends Controller
         $alreadyApplied = $this->memberGrantService->hasApprovedApplication($grant, $nation);
         $eligibilityReport = $this->memberGrantService->eligibilityReport($grant, $nation);
 
-        return view('grants.show_grant', compact('grant', 'accounts', 'alreadyApplied', 'eligibilityReport'));
+        $repaymentDays = $this->stayPolicy->noticeDays(GrantRepaymentProgram::Grant);
+
+        return view('grants.show_grant', compact('grant', 'accounts', 'alreadyApplied', 'eligibilityReport', 'repaymentDays'));
     }
 
     /**

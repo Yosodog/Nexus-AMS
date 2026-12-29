@@ -231,6 +231,8 @@
         </div>
     </dl>
 
+    @include('admin.grants.partials.repayment-policy', ['program' => \App\Enums\GrantRepaymentProgram::Grant])
+
     @include('admin.grants.partials.application-history', [
         'recentApplications' => $recentApplications,
         'canManageGrants' => $canManageGrants,

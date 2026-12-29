@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DataTransferObjects\AllianceFinanceData;
 use App\DataTransferObjects\GrantDecisionData;
 use App\Enums\GrantDecisionReason;
+use App\Enums\GrantRepaymentProgram;
 use App\Events\AllianceExpenseOccurred;
 use App\Models\Account;
 use App\Models\AllianceFinanceEntry;
@@ -12,6 +13,7 @@ use App\Models\GrantApplication;
 use App\Models\Grants;
 use App\Models\Nation;
 use App\Notifications\GrantNotification;
+use App\Services\GrantRepayments\GrantStayPolicy;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -329,6 +331,7 @@ class GrantService
                 'approved_at' => $decidedAt,
                 'decided_at' => $decidedAt,
                 'disbursed_at' => $decidedAt,
+                'stay_until' => app(GrantStayPolicy::class)->stayUntil(GrantRepaymentProgram::Grant, $decidedAt),
                 'pending_key' => null,
             ];
 

@@ -356,6 +356,8 @@
             </dl>
         </section>
 
+        @includeWhen($grantCommitments->isNotEmpty(), 'user.partials.grant-commitments')
+
         <section class="nexus-panel" aria-labelledby="payroll-heading">
             <div class="grid gap-5 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
                 <div class="flex min-w-0 items-start gap-4">

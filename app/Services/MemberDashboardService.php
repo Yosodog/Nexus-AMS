@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Nation;
+use App\Services\GrantRepayments\GrantStayPolicy;
 
 /**
  * Assembles everything the member dashboard shows, so the web page and the public API
@@ -15,6 +16,7 @@ class MemberDashboardService
         private readonly MemberFinanceSummaryService $financeSummaryService,
         private readonly MemberDashboardAttentionService $attentionService,
         private readonly MemberInactivityExceptionEvaluator $exceptionEvaluator,
+        private readonly GrantStayPolicy $grantStayPolicy,
     ) {}
 
     /**
@@ -30,6 +32,7 @@ class MemberDashboardService
             $this->financeSummaryService->forNation($nation),
             $this->attentionService->forNation($nation, $dashboardData),
             ['memberInactivityExceptionEffects' => $this->exceptionEvaluator->memberVisibleEffectsForNation($nation)],
+            ['grantCommitments' => $this->grantStayPolicy->commitmentsFor($nation)],
         );
     }
 }

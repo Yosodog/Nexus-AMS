@@ -77,6 +77,23 @@
         </div>
     </header>
 
+    @if ($formerMemberDebts->isNotEmpty())
+        <section class="nexus-panel nexus-panel--raised" aria-labelledby="former-member-debts-title">
+            <div class="nexus-panel__header">
+                <div>
+                    <h2 id="former-member-debts-title" class="nexus-section-title">
+                        {{ $formatNumber($formerMemberDebts->count()) }} former {{ $formerMemberDebts->count() === 1 ? 'member owes' : 'members owe' }} the alliance
+                    </h2>
+                    <p class="nexus-body-muted mt-1">Mark each grant as paid or not required. This records your decision and does not move money.</p>
+                </div>
+                <a href="{{ route('admin.grants.repayments') }}" class="btn btn-outline btn-sm">
+                    {{ $formerMemberDebts->count() > 5 ? 'View all '.$formatNumber($formerMemberDebts->count()) : 'View repayments' }}
+                </a>
+            </div>
+            @include('admin.grants.partials.former-member-debts', ['formerMemberDebts' => $formerMemberDebts->take(5)])
+        </section>
+    @endif
+
     @if ($hasDecisionQueue)
         <section class="nexus-panel nexus-panel--raised" aria-labelledby="decision-queue-title">
             <div class="nexus-panel__header">

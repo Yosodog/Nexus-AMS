@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\GrantRepaymentProgram;
 use App\Exceptions\CityGrantRequestException;
 use App\Http\Requests\StoreCityGrantRequest;
+use App\Services\GrantRepayments\GrantStayPolicy;
 use App\Services\MemberCityGrantService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +24,7 @@ class CityGrantController
         return view('grants.city_grants', [
             ...app(MemberCityGrantService::class)->overview($nation),
             'accounts' => $accounts,
+            'repaymentDays' => app(GrantStayPolicy::class)->noticeDays(GrantRepaymentProgram::CityGrant),
         ]);
     }
 

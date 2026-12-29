@@ -347,6 +347,12 @@ final readonly class NexusScheduleRegistrar
             ->withoutOverlapping(55)
             ->when($whenPWUp);
 
+        $schedule->command('members:reconcile-departures')
+            ->hourlyAt(40)
+            ->withoutOverlapping(55)
+            ->onOneServer()
+            ->when($whenPWUp);
+
         $schedule->command('auto:withdraw')
             ->everyOddHour('54')
             ->runInBackground()

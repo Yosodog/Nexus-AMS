@@ -182,6 +182,7 @@
                                     </div>
                                 @endif
                             </section>
+                            @include('grants.partials.repayment-notice')
                             <form method="POST" action="{{ route('grants.city.request') }}" id="city-grant-request-form" class="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end">
                                 @csrf
                                 <input type="hidden" name="city_number" value="{{ $nextCity }}">

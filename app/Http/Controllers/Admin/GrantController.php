@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\GrantRepaymentProgram;
 use App\Http\Requests\Admin\ApproveGrantApplicationRequest;
 use App\Http\Requests\Admin\DenyGrantApplicationRequest;
 use App\Http\Requests\Admin\StoreGrantRequest;
@@ -9,6 +10,7 @@ use App\Http\Requests\Admin\UpdateGrantRequest;
 use App\Models\GrantApplication;
 use App\Models\Grants;
 use App\Services\GrantProgramService;
+use App\Services\GrantRepayments\GrantStayPolicy;
 use App\Services\GrantRequirementService;
 use App\Services\GrantService;
 use App\Services\SettingService;
@@ -26,6 +28,7 @@ class GrantController
 
     public function __construct(
         private readonly GrantRequirementService $grantRequirementService,
+        private readonly GrantStayPolicy $stayPolicy,
         private readonly GrantProgramService $grantPrograms,
     ) {}
 
@@ -75,7 +78,11 @@ class GrantController
                 'totalFundsDistributed',
                 'grantApprovalsEnabled'
             )
-        )->with('grantRequirementBuilderConfig', $this->grantRequirementService->getBuilderConfig());
+        )->with([
+            'grantRequirementBuilderConfig' => $this->grantRequirementService->getBuilderConfig(),
+            'repaymentRequired' => $this->stayPolicy->isRequired(GrantRepaymentProgram::Grant),
+            'repaymentDays' => $this->stayPolicy->days(GrantRepaymentProgram::Grant),
+        ]);
     }
 
     /**

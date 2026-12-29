@@ -155,6 +155,8 @@
         </div>
     </dl>
 
+    @include('admin.grants.partials.repayment-policy', ['program' => \App\Enums\GrantRepaymentProgram::CityGrant])
+
     @can('manage-city-grants')
         @can('manage-manual-disbursements')
         <details id="manual-city-grant-disbursement" class="nexus-panel" @if(old('city_grant_id') || old('nation_id') || old('account_id')) open @endif>
