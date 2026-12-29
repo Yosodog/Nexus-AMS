@@ -154,15 +154,20 @@ class StaffProgramsAccessTest extends FeatureTestCase
             'loans.deny' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
             'loans.update' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
             'loans.mark-paid' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => true],
+            'direct-deposit.brackets.store' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
+            'direct-deposit.brackets.update' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
+            'direct-deposit.brackets.destroy' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
             'growth-circles.enrollments.disenroll' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
             'growth-circles.enrollments.reapply-bracket' => ['dangerous' => false, 'idempotency_key' => false, 'game_api' => true],
+            'market.resources.toggle' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
+            'market.resources.update' => ['dangerous' => true, 'idempotency_key' => true, 'game_api' => false],
         ];
 
         $this->assertEquals($expected, array_filter($guards, static fn (array $guard): bool => in_array(true, $guard, true)));
     }
 
     /**
-     * The five routes that credit an account or change what a member owes.
+     * The routes that credit an account, change what a member owes or set what members are paid.
      *
      * @return array<string, array{0: string, 1: string, 2: string}>
      */
@@ -174,6 +179,11 @@ class StaffProgramsAccessTest extends FeatureTestCase
             'loans.approve' => ['POST', '/loans/{loan}/approve', 'manage-loans'],
             'loans.update' => ['PUT', '/loans/{loan}', 'manage-loans'],
             'loans.mark-paid' => ['POST', '/loans/{loan}/mark-paid', 'manage-loans'],
+            'direct-deposit.brackets.store' => ['POST', '/direct-deposit/brackets', 'manage-dd'],
+            'direct-deposit.brackets.update' => ['PUT', '/direct-deposit/brackets', 'manage-dd'],
+            'direct-deposit.brackets.destroy' => ['DELETE', '/direct-deposit/brackets', 'manage-dd'],
+            'market.resources.toggle' => ['POST', '/market/resources/{marketResource}/toggle', 'manage-market'],
+            'market.resources.update' => ['PUT', '/market/resources/{marketResource}', 'manage-market'],
         ];
     }
 

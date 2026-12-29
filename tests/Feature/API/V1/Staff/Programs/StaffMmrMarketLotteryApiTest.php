@@ -249,9 +249,10 @@ class StaffMmrMarketLotteryApiTest extends FeatureTestCase
         $this->createTradePrice();
         $resource = MarketResource::query()->create(['resource' => 'steel', 'is_enabled' => false, 'adjustment_percent' => 0, 'buy_cap_remaining' => 0]);
         $staff = $this->createStaff(['manage-market']);
+        $this->allowDangerousEndpoints();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson("/api/v1/admin/market/resources/{$resource->id}/toggle")
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson("/api/v1/admin/market/resources/{$resource->id}/toggle", [], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.id', $resource->id)
             ->assertJsonPath('data.resource', 'steel')
@@ -259,11 +260,11 @@ class StaffMmrMarketLotteryApiTest extends FeatureTestCase
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'resource_toggled', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->putJson("/api/v1/admin/market/resources/{$resource->id}", [
                 'adjustment_percent' => -12.5,
                 'buy_cap_remaining' => 25000,
-            ])
+            ], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('data.adjustment_percent', -12.5)
             ->assertJsonPath('data.buy_cap_remaining', 25000)
@@ -272,16 +273,16 @@ class StaffMmrMarketLotteryApiTest extends FeatureTestCase
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'resource_updated', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->putJson("/api/v1/admin/market/resources/{$resource->id}", [
                 'adjustment_percent' => -100,
                 'buy_cap_remaining' => MarketResource::MAX_BUY_CAP_REMAINING + 1,
-            ])
+            ], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['adjustment_percent', 'buy_cap_remaining']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson('/api/v1/admin/market/resources/999999/toggle')
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson('/api/v1/admin/market/resources/999999/toggle', [], $this->idempotencyHeaders())
             ->assertNotFound();
 
         $this->assertSame('-12.50', $resource->fresh()->adjustment_percent);

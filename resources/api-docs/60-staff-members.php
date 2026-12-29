@@ -326,7 +326,7 @@ return (static function (): array {
             ],
             'api.v1.staff.members.index' => [
                 'summary' => 'List members (older format)',
-                'description' => 'The original member list, kept so existing tools keep working. It returns every nation in the alliance in one unpaginated response, each with its raw synced nation record and Discord link. New tools should use `GET /admin/members`, which is paginated, filterable and only includes military and bank figures your role may see.',
+                'description' => 'The original member list, kept so existing tools keep working. It returns every nation in the alliance in one unpaginated response, each with its raw synced nation record and Discord link. Sections your role may not see are `null`. New tools should use `GET /admin/members`, which is paginated and filterable.',
                 'response' => [
                     'members' => [
                         [
@@ -355,7 +355,8 @@ return (static function (): array {
                 'notes' => [
                     'The response is not wrapped in `data` and is not paginated.',
                     '`nation` is the full synced nation record, so it has many more columns than shown here. Unlike the newer endpoint it also lists applicants and nations in vacation mode.',
-                    '`discord.account` is the member\'s linked Discord account on this site, or `null` if they have not linked one.',
+                    '`nation.resources` is `null` unless your role has `view-accounts`. `nation.military` is `null` unless it has `view-mmr` or `view-wars`.',
+                    '`discord.account` is the member\'s linked Discord account on this site, or `null` if they have not linked one. It is also `null`, as are `nation.discord_id` and `discord.nation_discord_id`, unless your role has `edit-users` and may manage that member.',
                 ],
             ],
         ],

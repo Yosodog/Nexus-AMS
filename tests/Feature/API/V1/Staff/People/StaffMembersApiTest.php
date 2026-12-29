@@ -7,12 +7,16 @@ use App\Models\Account;
 use App\Models\InactivityEvent;
 use App\Models\MemberInactivityException;
 use App\Models\Nation;
+use App\Models\NationMilitary;
+use App\Models\NationResources;
 use App\Models\User;
 use App\Services\AllianceMembershipService;
+use App\Services\PWHelperService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\AssertsApiContract;
 use Tests\Concerns\BuildsTestUsers;
 use Tests\Concerns\InteractsWithApiTokens;
@@ -420,6 +424,81 @@ class StaffMembersApiTest extends FeatureTestCase
             ->assertJsonValidationErrors('revocation_reason');
     }
 
+    public function test_the_older_member_list_nulls_and_never_queries_sections_the_viewer_may_not_see(): void
+    {
+        $nation = $this->nationWithRestrictedData();
+        $queries = $this->captureQueries();
+
+        $this->withApiToken($this->admin(['view-members']), ['staff-people:read'])
+            ->getJson('/api/v1/members')
+            ->assertOk()
+            ->assertJsonCount(1, 'members')
+            ->assertJsonPath('members.0.nation.id', $nation->id)
+            ->assertJsonPath('members.0.nation.leader_name', 'Older Format Leader')
+            ->assertJsonPath('members.0.nation.resources', null)
+            ->assertJsonPath('members.0.nation.military', null)
+            ->assertJsonPath('members.0.nation.discord_id', null)
+            ->assertJsonMissingPath('members.0.nation.user')
+            ->assertJsonPath('members.0.discord', [
+                'nation_handle' => 'ada',
+                'nation_discord_id' => null,
+                'account' => null,
+            ]);
+
+        foreach (['nation_resources', 'nation_military', 'discord_accounts'] as $table) {
+            $this->assertSame(0, $this->selectsFrom($queries, $table), "Unexpected query against {$table}.");
+        }
+
+        $this->withApiToken($this->admin(['view-members']), ['*'])
+            ->getJson('/api/v1/members')
+            ->assertOk()
+            ->assertJsonPath('members.0.nation.resources', null)
+            ->assertJsonPath('members.0.nation.military', null);
+    }
+
+    public function test_the_older_member_list_adds_each_section_with_its_permission(): void
+    {
+        $this->nationWithRestrictedData();
+
+        $this->withApiToken($this->admin(['view-members', 'view-accounts']), ['staff-people:read'])
+            ->getJson('/api/v1/members')
+            ->assertOk()
+            ->assertJsonPath('members.0.nation.resources.money', 777)
+            ->assertJsonPath('members.0.nation.military', null)
+            ->assertJsonPath('members.0.discord.account', null);
+
+        foreach (['view-mmr', 'view-wars'] as $permission) {
+            $this->withApiToken($this->admin(['view-members', $permission]), ['staff-people:read'])
+                ->getJson('/api/v1/members')
+                ->assertOk()
+                ->assertJsonPath('members.0.nation.military.spies', 42)
+                ->assertJsonPath('members.0.nation.resources', null)
+                ->assertJsonPath('members.0.discord.account', null);
+        }
+
+        $this->withApiToken($this->admin(['view-members', 'edit-users']), ['staff-people:read'])
+            ->getJson('/api/v1/members')
+            ->assertOk()
+            ->assertJsonPath('members.0.nation.discord_id', '314159')
+            ->assertJsonPath('members.0.discord.nation_discord_id', '314159')
+            ->assertJsonPath('members.0.discord.account.discord_id', '271828')
+            ->assertJsonPath('members.0.nation.resources', null)
+            ->assertJsonPath('members.0.nation.military', null);
+    }
+
+    public function test_the_older_member_list_hides_discord_links_of_users_the_viewer_may_not_manage(): void
+    {
+        $nation = $this->nationWithRestrictedData();
+        $this->grantPermissions($nation->user, ['manage-loans']);
+
+        $this->withApiToken($this->admin(['view-members', 'edit-users']), ['staff-people:read'])
+            ->getJson('/api/v1/members')
+            ->assertOk()
+            ->assertJsonPath('members.0.nation.discord_id', null)
+            ->assertJsonPath('members.0.discord.nation_discord_id', null)
+            ->assertJsonPath('members.0.discord.account', null);
+    }
+
     /**
      * @param  list<string>  $permissions
      */
@@ -438,6 +517,28 @@ class StaffMembersApiTest extends FeatureTestCase
             'alliance_position' => 'MEMBER',
             ...$attributes,
         ]);
+    }
+
+    /**
+     * A member with in-nation resources, military units and a linked Discord account.
+     */
+    private function nationWithRestrictedData(): Nation
+    {
+        $nation = $this->memberNation(['leader_name' => 'Older Format Leader', 'discord' => 'ada', 'discord_id' => '314159']);
+
+        (new NationResources)->forceFill([
+            ...array_fill_keys(PWHelperService::resources(), 5),
+            'credits' => 0,
+            'nation_id' => $nation->id,
+            'money' => 777,
+        ])->save();
+
+        $units = array_diff(Schema::getColumnListing('nation_military'), ['id', 'nation_id', 'created_at', 'updated_at', 'deleted_at']);
+        (new NationMilitary)->forceFill([...array_fill_keys($units, 0), 'nation_id' => $nation->id, 'spies' => 42])->save();
+
+        $this->attachDiscordAccount($this->createVerifiedUser(['nation_id' => $nation->id]), ['discord_id' => '271828']);
+
+        return $nation;
     }
 
     private function account(Nation $nation, string $name, float $money = 123456.78): Account

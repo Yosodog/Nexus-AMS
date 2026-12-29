@@ -13,7 +13,7 @@ class ResetUserPassword implements ResetsUserPasswords
     use PasswordValidationRules;
 
     /**
-     * Validate and reset the user's forgotten password.
+     * Validate and reset the user's forgotten password. API tokens made with the old password are revoked.
      *
      * @param  array<string, string>  $input
      */
@@ -26,6 +26,8 @@ class ResetUserPassword implements ResetsUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+
+        $user->tokens()->delete();
 
         app(AuditLogger::class)->success(
             category: 'auth',

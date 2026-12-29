@@ -13,7 +13,7 @@ class UpdateUserPassword implements UpdatesUserPasswords
     use PasswordValidationRules;
 
     /**
-     * Validate and update the user's password.
+     * Validate and update the user's password. API tokens made with the old password are revoked.
      *
      * @param  array<string, string>  $input
      */
@@ -29,6 +29,8 @@ class UpdateUserPassword implements UpdatesUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+
+        $user->tokens()->delete();
 
         app(AuditLogger::class)->success(
             category: 'auth',

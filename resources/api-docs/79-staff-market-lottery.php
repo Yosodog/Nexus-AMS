@@ -24,6 +24,8 @@ $transaction = [
     'created_at' => '2026-12-17T11:48:20+00:00',
 ];
 
+$dangerousRefusal = 'Dangerous endpoints are turned off for this site (`code` is `dangerous_endpoints_disabled`) or the token lacks the payouts scope (`scope_missing`).';
+
 $resourcePath = ['marketResource' => ['type' => 'integer', 'description' => 'Market resource ID, the `id` from the market overview. It is not the resource name.', 'example' => 9]];
 
 return [
@@ -31,7 +33,7 @@ return [
     'title' => 'Alliance market and lottery',
     'audience' => 'staff',
     'order' => 79,
-    'summary' => 'Run the alliance market, where the alliance buys resources from members, and read the state of the lottery.',
+    'summary' => 'Run the alliance market, where the alliance buys resources from members, and read the state of the lottery. Members are paid for a sale straight away, so changing what the market buys or pays is a dangerous endpoint.',
     'endpoints' => [
         'api.v1.staff.market.show' => [
             'summary' => 'Get the market overview',
@@ -55,8 +57,8 @@ return [
             'path' => $resourcePath,
             'response' => ['data' => [...$marketResource, 'is_enabled' => false]],
             'response_status' => 200,
-            'errors' => ['404' => 'No market resource has this ID.'],
-            'notes' => ['Call it again to flip back.'],
+            'errors' => ['403' => $dangerousRefusal, '404' => 'No market resource has this ID.'],
+            'notes' => ['Call it again with a new `Idempotency-Key` to flip back.'],
         ],
         'api.v1.staff.market.resources.update' => [
             'summary' => 'Set the price adjustment and buy cap of a market resource',
@@ -67,6 +69,7 @@ return [
             ],
             'response' => ['data' => $marketResource],
             'errors' => [
+                '403' => $dangerousRefusal,
                 '404' => 'No market resource has this ID.',
                 '422' => 'A value is missing or outside its limits.',
             ],
