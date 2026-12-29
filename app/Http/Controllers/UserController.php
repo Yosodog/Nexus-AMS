@@ -8,12 +8,10 @@ use App\Rules\UniqueCanonicalUsername;
 use App\Services\AuditLogger;
 use App\Services\Discord\PrivateNotificationService;
 use App\Services\DiscordAccountService;
-use App\Services\MemberDashboardAttentionService;
-use App\Services\MemberFinanceSummaryService;
-use App\Services\MemberInactivityExceptionEvaluator;
-use App\Services\NationDashboardService;
+use App\Services\MemberDashboardService;
 use App\Services\SettingService;
 use App\Services\TrustedDeviceService;
+use App\Support\Api\ApiScopes;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Application;
@@ -59,6 +57,8 @@ class UserController extends Controller
             'user' => $user,
             'discordAccount' => $discordAccount,
             'apiTokens' => $apiTokens,
+            'apiScopes' => ApiScopes::grantableTo($user),
+            'apiMaxTokens' => (int) config('api.max_tokens_per_user', 10),
             'passkeys' => $passkeys,
             'hasRecentAuthentication' => $hasRecentAuthentication,
             'discordVerificationToken' => $discordAccount ? null : DiscordAccountService::getOrCreateVerificationToken($user),
@@ -241,7 +241,7 @@ class UserController extends Controller
 
         $token = $user->createToken(
             $request->input('name'),
-            ['*'],
+            $request->scopes(),
             $this->prepareTokenExpiration($request)
         );
 
@@ -253,6 +253,7 @@ class UserController extends Controller
                 'data' => [
                     'token_id' => $token->accessToken->id,
                     'name' => $request->input('name'),
+                    'scopes' => $request->scopes(),
                     'expires_at' => $token->accessToken->expires_at,
                 ],
             ],
@@ -274,11 +275,13 @@ class UserController extends Controller
             ->whereKey($tokenId)
             ->firstOrFail();
 
+        $scopes = (array) $token->abilities;
+
         $token->delete();
 
         $newToken = $user->createToken(
             $request->input('name'),
-            ['*'],
+            $scopes,
             $this->prepareTokenExpiration($request)
         );
 
@@ -338,22 +341,9 @@ class UserController extends Controller
             ->with('alert-type', 'success');
     }
 
-    public function dashboard(
-        NationDashboardService $dashboardService,
-        MemberFinanceSummaryService $financeSummaryService,
-        MemberDashboardAttentionService $attentionService,
-        MemberInactivityExceptionEvaluator $exceptionEvaluator,
-    ): View {
-        $nation = Auth::user()->nation;
-        $dashboardData = $dashboardService->getDashboardData($nation);
-
-        return view('user.dashboard', array_merge(
-            ['nation' => $nation],
-            $dashboardData,
-            $financeSummaryService->forNation($nation),
-            $attentionService->forNation($nation, $dashboardData),
-            ['memberInactivityExceptionEffects' => $exceptionEvaluator->memberVisibleEffectsForNation($nation)],
-        ));
+    public function dashboard(MemberDashboardService $dashboard): View
+    {
+        return view('user.dashboard', $dashboard->forNation(Auth::user()->nation));
     }
 
     private function prepareTokenExpiration(StoreApiTokenRequest $request): ?Carbon

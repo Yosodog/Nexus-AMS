@@ -12,6 +12,7 @@ use App\Notifications\Channels\DiscordQueueChannel;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -35,6 +36,133 @@ class BeigeAlertService
             ->with(['alliance', 'military'])
             ->orderByDesc('score')
             ->get();
+    }
+
+    /**
+     * Everything the staff beige alerts page shows: the alert settings, the tracked alliances
+     * with their beige counts, and every tracked nation that is currently in beige.
+     *
+     * @return array{
+     *     enabled: bool,
+     *     channelId: string,
+     *     trackedAlliances: EloquentCollection<int, BeigeAlertAlliance>,
+     *     beigeCounts: Collection<array-key, mixed>,
+     *     nextTurnCounts: Collection<array-key, mixed>,
+     *     beigeNations: Collection<int, Nation>,
+     *     totalBeigeNations: int,
+     *     nextTurnLeavers: int,
+     *     avgScore: float,
+     *     serverNow: CarbonImmutable,
+     *     nextTurnChangeAt: CarbonImmutable,
+     *     beigeTurnsBreakdown: Collection<array-key, int>
+     * }
+     */
+    public function staffOverview(): array
+    {
+        $trackedAlliances = BeigeAlertAlliance::query()
+            ->with('alliance')
+            ->orderBy('alliance_id')
+            ->get();
+
+        $trackedAllianceIds = $trackedAlliances->pluck('alliance_id');
+        $beigeCounts = collect();
+        $nextTurnCounts = collect();
+
+        $beigeNations = collect();
+        $beigeTurnsBreakdown = collect();
+
+        if ($trackedAllianceIds->isNotEmpty()) {
+            $beigeCounts = Nation::query()
+                ->selectRaw('alliance_id, COUNT(*) as aggregate')
+                ->whereIn('alliance_id', $trackedAllianceIds)
+                ->where('beige_turns', '>', 0)
+                ->groupBy('alliance_id')
+                ->pluck('aggregate', 'alliance_id');
+
+            $nextTurnCounts = Nation::query()
+                ->selectRaw('alliance_id, COUNT(*) as aggregate')
+                ->whereIn('alliance_id', $trackedAllianceIds)
+                ->where('beige_turns', 1)
+                ->groupBy('alliance_id')
+                ->pluck('aggregate', 'alliance_id');
+
+            $beigeNations = Nation::query()
+                ->whereIn('alliance_id', $trackedAllianceIds)
+                ->where('beige_turns', '>', 0)
+                ->with(['alliance', 'military'])
+                ->orderBy('beige_turns')
+                ->orderByDesc('score')
+                ->get();
+
+            $beigeTurnsBreakdown = $beigeNations
+                ->groupBy('beige_turns')
+                ->map(fn ($nations) => $nations->count())
+                ->sortKeys();
+        }
+
+        $totalBeigeNations = (int) $beigeNations->count();
+        $nextTurnLeavers = (int) $beigeNations->where('beige_turns', 1)->count();
+        $avgScore = $totalBeigeNations > 0
+            ? round((float) $beigeNations->avg('score'), 2)
+            : 0.0;
+        $serverNow = CarbonImmutable::now();
+        $nextTurnChangeAt = $this->nextTurnChangeAt($serverNow);
+
+        return [
+            'enabled' => SettingService::isBeigeAlertsEnabled(),
+            'channelId' => SettingService::getBeigeAlertsDiscordChannelId(),
+            'trackedAlliances' => $trackedAlliances,
+            'beigeCounts' => $beigeCounts,
+            'nextTurnCounts' => $nextTurnCounts,
+            'beigeNations' => $beigeNations,
+            'totalBeigeNations' => $totalBeigeNations,
+            'nextTurnLeavers' => $nextTurnLeavers,
+            'avgScore' => $avgScore,
+            'serverNow' => $serverNow,
+            'nextTurnChangeAt' => $nextTurnChangeAt,
+            'beigeTurnsBreakdown' => $beigeTurnsBreakdown,
+        ];
+    }
+
+    /**
+     * Start tracking an alliance for beige alerts.
+     */
+    public function trackAlliance(int $allianceId): BeigeAlertAlliance
+    {
+        $trackedAlliance = BeigeAlertAlliance::query()->create(['alliance_id' => $allianceId]);
+
+        app(AuditLogger::class)->success(
+            category: 'settings',
+            action: 'beige_alert_alliance_added',
+            context: [
+                'data' => [
+                    'alliance_id' => $allianceId,
+                ],
+            ],
+            message: 'Alliance added to beige alerts.'
+        );
+
+        return $trackedAlliance;
+    }
+
+    /**
+     * Stop tracking an alliance for beige alerts.
+     */
+    public function untrackAlliance(BeigeAlertAlliance $beigeAlertAlliance): void
+    {
+        $allianceId = (int) $beigeAlertAlliance->alliance_id;
+        $beigeAlertAlliance->delete();
+
+        app(AuditLogger::class)->success(
+            category: 'settings',
+            action: 'beige_alert_alliance_removed',
+            context: [
+                'data' => [
+                    'alliance_id' => $allianceId,
+                ],
+            ],
+            message: 'Alliance removed from beige alerts.'
+        );
     }
 
     public function dispatchTurnWindowAlert(string $window, ?CarbonInterface $dispatchedAt = null): void

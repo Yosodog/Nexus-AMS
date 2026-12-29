@@ -2,19 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\AuditPriority;
 use App\Exceptions\ProfitabilityContextUnavailable;
 use App\Exceptions\ProfitabilityPricingUnavailable;
 use App\Http\Requests\AuditAcknowledgeRequest;
 use App\Http\Requests\AuditSnoozeRequest;
 use App\Http\Requests\RegenerateNationBuildRecommendationRequest;
-use App\Jobs\RefreshNationBuildRecommendationJob;
 use App\Models\AuditResult;
-use App\Models\AuditResultEvent;
 use App\Services\AllianceMemberEligibilityService;
 use App\Services\Audit\AuditRemediationService;
-use App\Services\Audit\AuditService;
-use App\Services\Economy\EconomyRules;
+use App\Services\Audit\MemberAuditCenterService;
 use App\Services\NationBuildRecommendationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +19,7 @@ use Illuminate\View\View;
 class AuditController extends Controller
 {
     public function __construct(
-        private readonly AuditService $auditService,
+        private readonly MemberAuditCenterService $auditCenter,
         private readonly NationBuildRecommendationService $recommendationService,
         private readonly AllianceMemberEligibilityService $eligibilityService,
         private readonly AuditRemediationService $remediationService,
@@ -43,32 +39,13 @@ class AuditController extends Controller
 
         $nation->load(['cities', 'buildRecommendation']);
 
-        $violations = $this->auditService->getNationAndCityViolationsForNation($nation);
-        $allViolations = $violations['nation']->concat($violations['cities']);
-
-        $grouped = $allViolations->groupBy(function ($result): string {
-            return $result->rule?->priority->value ?? AuditPriority::Info->value;
-        });
-
-        $priorityOrder = [
-            AuditPriority::High,
-            AuditPriority::Medium,
-            AuditPriority::Low,
-            AuditPriority::Info,
-        ];
-
-        $recommendation = $nation->buildRecommendation;
-        $buildRecommendationPending = $recommendation !== null
-            && $recommendation->model_version !== EconomyRules::MODEL_VERSION;
-
-        if ($buildRecommendationPending) {
-            $recommendation = null;
-        }
+        ['recommendation' => $recommendation, 'pending' => $buildRecommendationPending]
+            = $this->auditCenter->buildRecommendation($nation);
 
         return view('audit.index', [
             'nation' => $nation,
-            'violationsByPriority' => $grouped,
-            'priorityOrder' => $priorityOrder,
+            'violationsByPriority' => $this->auditCenter->findingsByPriority($nation),
+            'priorityOrder' => $this->auditCenter->priorityOrder(),
             'buildRecommendation' => $recommendation,
             'buildRecommendationPending' => $buildRecommendationPending,
             'buildRecommendationJson' => $recommendation
@@ -77,12 +54,7 @@ class AuditController extends Controller
             'buildRecommendationGroups' => $recommendation
                 ? $this->recommendationService->buildDisplayGroups($recommendation->recommended_build_json ?? [])
                 : [],
-            'remediationHistory' => AuditResultEvent::query()
-                ->with(['rule:id,name,priority', 'city:id,name'])
-                ->where('nation_id', $nation->id)
-                ->latest('occurred_at')
-                ->limit(25)
-                ->get(),
+            'remediationHistory' => $this->auditCenter->remediationHistory($nation),
         ]);
     }
 
@@ -119,19 +91,7 @@ class AuditController extends Controller
         $nation = $this->eligibilityService->nationFor($request->user());
 
         try {
-            $prices = $this->recommendationService->getPriceSetForBatch();
-
-            if ($prices->snapshotId === null) {
-                throw new ProfitabilityPricingUnavailable;
-            }
-
-            $radiationSnapshot = $this->recommendationService->getRadiationSnapshotForBatch();
-            $this->recommendationService->assertCalculationContextAvailable($nation, $radiationSnapshot);
-            RefreshNationBuildRecommendationJob::dispatch(
-                (int) $nation->id,
-                $prices->snapshotId,
-                $radiationSnapshot->id
-            );
+            $this->auditCenter->queueBuildRecommendationRefresh($nation);
         } catch (ProfitabilityPricingUnavailable|ProfitabilityContextUnavailable) {
             return redirect()->route('audit.index')->with([
                 'alert-message' => 'Build calculation inputs are temporarily unavailable. The current recommendation remains active.',

@@ -40,8 +40,10 @@ test('verified user can reach settings and api docs', async ({ page }) => {
 
   await page.getByRole('link', { name: 'View API documentation' }).click();
 
-  await expect(page.getByRole('heading', { name: /API reference/i })).toBeVisible();
-  await expect(page.getByText('Authorization: Bearer <token>')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: / API$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quick start' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download OpenAPI' })).toBeVisible();
+  await expect(page.getByText('Authorization: Bearer YOUR_TOKEN').first()).toBeVisible();
 });
 
 test('member can open the Discord bot guide from the account menu', async ({ page }) => {

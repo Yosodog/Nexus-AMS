@@ -13,6 +13,7 @@ use App\Http\Requests\Admin\Customization\CustomizationUnpublishRequest;
 use App\Models\Page;
 use App\Models\PageActivityLog;
 use App\Models\PageVersion;
+use App\Services\PageEditorService;
 use App\Services\PagePublisher;
 use App\Services\PageRenderer;
 use App\Services\SeoService;
@@ -31,6 +32,7 @@ class CustomizationController extends Controller
         private readonly PageRenderer $renderer,
         private readonly ApplyPageController $applyPageController,
         private readonly SeoService $seoService,
+        private readonly PageEditorService $editor,
     ) {}
 
     /**
@@ -40,10 +42,7 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        $pages = Page::query()
-            ->with(['latestPublishedVersion.user'])
-            ->orderBy('slug')
-            ->get();
+        $pages = $this->editor->pages();
 
         return view('admin.customization.index', [
             'pages' => $pages,
@@ -70,18 +69,7 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        $user = $request->user();
-        $pageMetadata = $request->pageMetadata();
-        $page = Page::query()->create([
-            'slug' => $request->slug(),
-            'status' => Page::STATUS_DRAFT,
-            'draft' => '',
-            'draft_metadata' => $pageMetadata,
-        ]);
-
-        $this->publisher->saveDraft($page, '', $user, [
-            'origin' => 'admin-create',
-        ], $pageMetadata);
+        $page = $this->editor->create($request->slug(), $request->pageMetadata(), $request->user());
 
         return redirect()
             ->route('admin.customization.edit', $page)
@@ -96,13 +84,9 @@ class CustomizationController extends Controller
         $this->authorize('manage-custom-pages');
 
         $pages = Page::query()->orderBy('slug')->get(['id', 'slug', 'status', 'draft_metadata', 'published_metadata']);
-        $latestDraft = $page->versions()
-            ->with('user')
-            ->where('status', PageVersion::STATUS_DRAFT)
-            ->latest('created_at')
-            ->first();
-        $latestPublished = $page->latestPublishedVersion()->with('user')->first();
-        $recentActivity = $page->activityLogs()->with('user')->latest('created_at')->limit(10)->get();
+        $latestDraft = $this->editor->latestDraft($page);
+        $latestPublished = $this->editor->latestPublished($page);
+        $recentActivity = $this->editor->recentActivity($page, PageEditorService::RECENT_ACTIVITY_LIMIT);
 
         return view('admin.customization.edit', [
             'page' => $page,
@@ -155,12 +139,10 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        $user = $request->user();
-        $content = $this->publisher->normalizeContent($request->content());
-        $version = $this->publisher->saveDraft(
+        $version = $this->editor->saveDraft(
             $page,
-            $content,
-            $user,
+            $request->content(),
+            $request->user(),
             $request->metadata(),
             $request->pageMetadata(),
         );
@@ -178,21 +160,11 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        $user = $request->user();
-        $content = $this->publisher->normalizeContent($request->content());
-        $html = $this->renderer->render($content);
-        $version = $this->publisher->publish(
-            $page,
-            $content,
-            $html,
-            $user,
-            null,
-            $request->pageMetadata(),
-        );
+        $published = $this->editor->publish($page, $request->content(), $request->user(), $request->pageMetadata());
 
         return response()->json([
-            'html' => $html,
-            'version' => $this->serializeVersion($version),
+            'html' => $published['html'],
+            'version' => $this->serializeVersion($published['version']),
             'page' => $this->serializePageState($page->refresh()),
         ]);
     }
@@ -204,8 +176,8 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        $versions = $page->versions()->with('user')->latest('created_at')->limit(25)->get();
-        $activity = $page->activityLogs()->with('user')->latest('created_at')->limit(25)->get();
+        $versions = $this->editor->recentVersions($page);
+        $activity = $this->editor->recentActivity($page);
 
         return response()->json([
             'versions' => $versions->map(fn (PageVersion $version) => $this->serializeVersion($version))->all(),
@@ -220,13 +192,13 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        if ($page->slug === 'apply') {
+        if (! $this->editor->canUnpublish($page)) {
             return response()->json([
-                'message' => 'The special apply page cannot be unpublished.',
+                'message' => PageEditorService::SPECIAL_PAGE_CANNOT_BE_UNPUBLISHED,
             ], 422);
         }
 
-        $page->unpublish($request->user());
+        $this->editor->unpublish($page, $request->user());
 
         return response()->json([
             'page' => $this->serializePageState($page->refresh()),
@@ -240,47 +212,12 @@ class CustomizationController extends Controller
     {
         $this->authorize('manage-custom-pages');
 
-        $user = $request->user();
-        $sourceVersion = $page->versions()->findOrFail($request->versionId());
-        $content = $this->publisher->normalizeContent($sourceVersion->editor_state ?? '');
-
-        if ($request->shouldPublish()) {
-            $html = $this->renderer->render($content);
-            $restoredVersion = $this->publisher->publish(
-                $page,
-                $content,
-                $html,
-                $user,
-                null,
-                $sourceVersion->page_metadata,
-            );
-        } else {
-            $restoredVersion = $this->publisher->saveDraft(
-                $page,
-                $content,
-                $user,
-                [
-                    'restored_from_version' => $sourceVersion->id,
-                ],
-                $sourceVersion->page_metadata,
-            );
-            $html = null;
-        }
-
-        $page->activityLogs()->create([
-            'action' => PageActivityLog::ACTION_RESTORED,
-            'user_id' => $user?->id,
-            'metadata' => array_filter([
-                'source_version_id' => $sourceVersion->id,
-                'restored_version_id' => $restoredVersion->id,
-                'published' => $request->shouldPublish(),
-            ]),
-        ]);
+        $restored = $this->editor->restore($page, $request->versionId(), $request->shouldPublish(), $request->user());
 
         return response()->json(array_filter([
-            'html' => $html,
-            'content' => $content,
-            'version' => $this->serializeVersion($restoredVersion),
+            'html' => $restored['html'],
+            'content' => $restored['content'],
+            'version' => $this->serializeVersion($restored['version']),
             'page' => $this->serializePageState($page->refresh()),
         ], fn ($value) => $value !== null));
     }
@@ -327,11 +264,11 @@ class CustomizationController extends Controller
             'id' => $page->id,
             'slug' => $page->slug,
             'status' => $page->status,
-            'status_label' => $this->pageStatusLabel($page),
-            'is_live' => $this->isLive($page),
-            'is_special' => $page->slug === 'apply',
-            'draft_metadata' => $this->attributeArray($page, 'draft_metadata'),
-            'published_metadata' => $this->attributeArray($page, 'published_metadata'),
+            'status_label' => $this->editor->statusLabel($page),
+            'is_live' => $this->editor->isLive($page),
+            'is_special' => $this->editor->isSpecial($page),
+            'draft_metadata' => $this->editor->attributeArray($page, 'draft_metadata'),
+            'published_metadata' => $this->editor->attributeArray($page, 'published_metadata'),
             'page_metadata' => $pageMetadata,
             'draft' => $page->draft,
             'published' => $page->published,
@@ -343,48 +280,6 @@ class CustomizationController extends Controller
      */
     private function pageMetadata(Page $page): ?array
     {
-        $draftMetadata = $this->attributeArray($page, 'draft_metadata');
-        $publishedMetadata = $this->attributeArray($page, 'published_metadata');
-        $metadata = $draftMetadata ?: $publishedMetadata;
-
-        if ($page->slug === 'apply' || $metadata === []) {
-            return null;
-        }
-
-        return [
-            'title' => (string) ($metadata['title'] ?? ''),
-            'description' => isset($metadata['description']) && $metadata['description'] !== ''
-                ? (string) $metadata['description']
-                : null,
-            'audience' => (string) ($metadata['audience'] ?? 'public'),
-        ];
-    }
-
-    private function pageStatusLabel(Page $page): string
-    {
-        if ($this->isLive($page)) {
-            return $page->status === Page::STATUS_PUBLISHED
-                ? 'Live'
-                : 'Live with unpublished changes';
-        }
-
-        return $page->latestPublishedVersion()->exists()
-            ? 'Unpublished'
-            : 'Never published';
-    }
-
-    private function isLive(Page $page): bool
-    {
-        return $page->hasPublishedContent();
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function attributeArray(Page $page, string $attribute): array
-    {
-        $value = $page->getAttribute($attribute);
-
-        return is_array($value) ? $value : [];
+        return $this->editor->pageMetadata($page);
     }
 }

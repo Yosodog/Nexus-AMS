@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Api\ApiError;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +18,14 @@ class EnsureUserIsVerified
     public function handle(Request $request, Closure $next)
     {
         if (Auth::check() && ! Auth::user()->isVerified()) {
+            if ($request->is('api/*')) {
+                return ApiError::response(
+                    'Verify your nation before using the API.',
+                    'account_unverified',
+                    Response::HTTP_FORBIDDEN,
+                );
+            }
+
             return redirect('/notverified');
         }
 

@@ -1,0 +1,411 @@
+<?php
+
+return (static function (): array {
+    $operation = [
+        'id' => 14,
+        'type' => 'plan',
+        'status' => 'draft',
+        'current_stage' => 'objectives',
+        'name' => 'Coalition Dawn',
+        'doctrine_version' => 'fixed-v1',
+        'default_war_type' => 'ORDINARY',
+        'default_war_reason' => 'Alliance operations',
+        'discord_forum_id' => '223456789012345678',
+        'deadline_at' => '2026-12-19T18:00:00.000000Z',
+        'generation_version' => 2,
+        'dispatch_version' => 0,
+        'created_by' => 42,
+        'metadata' => ['wave' => 1, 'base_name' => 'Coalition Dawn', 'series_root_id' => 14],
+        'failure_details' => null,
+        'generated_at' => null,
+        'approved_at' => null,
+        'dispatched_at' => null,
+        'completed_at' => null,
+        'archived_at' => null,
+        'failed_at' => null,
+        'created_at' => '2026-12-17T14:03:11.000000Z',
+        'updated_at' => '2026-12-17T14:05:42.000000Z',
+        'federation_action_required' => false,
+        'federation_hold_reason' => null,
+        'federation_held_at' => null,
+        'federation_detached_at' => null,
+        'federation_resolution_reason' => null,
+    ];
+
+    $finalized = [
+        ...$operation,
+        'status' => 'active',
+        'current_stage' => 'live',
+        'generation_version' => 6,
+        'metadata' => [
+            'wave' => 1,
+            'base_name' => 'Coalition Dawn',
+            'series_root_id' => 14,
+            'finalized_at' => '2026-12-17T15:20:00+00:00',
+            'auto_held_target_count' => 0,
+        ],
+        'approved_at' => '2026-12-17T15:10:31.000000Z',
+        'updated_at' => '2026-12-17T15:20:00.000000Z',
+    ];
+
+    $batch = static fn (array $data, array $meta, string $message): array => [
+        'data' => [
+            'approved_objective_ids' => [],
+            'dispatched_objective_ids' => [],
+            'failed' => [],
+            ...$data,
+        ],
+        'meta' => [
+            'generation_version' => 6,
+            'attempted_count' => 0,
+            'approved_count' => 0,
+            'dispatched_count' => 0,
+            'skipped_count' => 0,
+            'remaining_count' => 0,
+            'failure_details_truncated' => false,
+            ...$meta,
+        ],
+        'links' => [],
+        'message' => $message,
+    ];
+
+    $warningFailure = [
+        'objective_id' => 232,
+        'blockers' => [[
+            'code' => 'warning_override_required',
+            'message' => 'This target has warnings. Add a short reason if you want to approve it anyway.',
+        ]],
+        'warnings' => [[
+            'code' => 'missing_discord_link',
+            'message' => 'This nation has no linked Discord account.',
+            'context' => ['nation_id' => 512044],
+        ]],
+    ];
+
+    $operationPath = ['operation' => ['type' => 'integer', 'description' => 'Operation ID.', 'example' => 14]];
+    $generation = [
+        'type' => 'integer',
+        'required' => true,
+        'description' => 'The operation\'s `generation_version` as you last read it. Proves you are acting on the current state.',
+        'example' => 6,
+    ];
+
+    $stale = 'The operation changed since you read it. `blockers[0].code` is `stale_generation` and `meta.generation_version` holds the current value. Read the operation again, then retry.';
+    $held = 'Also returned while the operation is frozen by federation: `errors.federation_error` is then `federation_action_required`.';
+
+    return [
+        'key' => 'staff-milcom-operations',
+        'title' => 'Military operations: plans and waves',
+        'audience' => 'staff',
+        'order' => 85,
+        'summary' => 'Build and run coordinated wars. An operation is one coordinated action: a mass war plan (`type: plan`, one wave of attacks that officers build) or a counter (`type: counter`, created automatically when a member is attacked). Every enemy nation in an operation is an objective (a target), and every friendly nation picked to attack it is an assignment. A recommendation run is the background job that builds those teams. '
+            .'The normal order for a plan is: create the operation, commit its scope (which alliances fight which), start a recommendation run and poll it, review and approve objectives, activate the operation (this finalizes the wave), dispatch the approved objectives so each gets a Discord war room, optionally deliver the assignments as in-game messages, then complete and archive it. Clone a finished operation to start the next wave. '
+            .'Every write takes the `generation_version` you last read and answers 409 if the operation has moved on, so two officers cannot overwrite each other. The whole `/milcom` group answers 503 while military operations are switched off, and writes are refused with 422 while an operation imported from another alliance is frozen pending federation action. Responses use the envelope `data`, `meta`, `links`, `message`; `links.self` is a staff web page, not an API address.',
+        'endpoints' => [
+            'api.milcom.operations.store' => [
+                'summary' => 'Create a mass war plan',
+                'description' => 'Creates an empty plan in the `draft` status at the `scope` stage. It has no alliances or targets until you commit its scope. Counters are not created here: they appear on their own when a member is attacked.',
+                'body' => [
+                    'name' => ['type' => 'string', 'required' => true, 'description' => 'Plan name, 3 to 160 characters.', 'example' => 'Coalition Dawn'],
+                    'deadline_at' => ['type' => 'date-time', 'description' => 'When the attacks should be declared by. Must be in the future.', 'example' => '2026-12-19T18:00:00Z'],
+                    'default_war_type' => ['type' => 'string', 'description' => 'War type given to new targets. Defaults to the site setting.', 'enum' => ['ORDINARY', 'ATTRITION', 'RAID'], 'example' => 'ORDINARY'],
+                    'default_war_reason' => ['type' => 'string', 'description' => 'War reason given to new targets, up to 255 characters. Defaults to the site setting.', 'example' => 'Alliance operations'],
+                    'discord_forum_id' => ['type' => 'string', 'description' => 'Discord forum channel ID (17 to 20 digits) where war rooms are created. Defaults to the site setting.', 'example' => '223456789012345678'],
+                    'wave' => ['type' => 'integer', 'description' => 'Wave number, 1 to 99.', 'default' => 1],
+                ],
+                'response_status' => 201,
+                'response' => [
+                    'data' => ['operation' => [
+                        'type' => 'plan',
+                        'status' => 'draft',
+                        'current_stage' => 'scope',
+                        'name' => 'Coalition Dawn',
+                        'doctrine_version' => 'fixed-v1',
+                        'default_war_type' => 'ORDINARY',
+                        'default_war_reason' => 'Alliance operations',
+                        'discord_forum_id' => '223456789012345678',
+                        'deadline_at' => '2026-12-19T18:00:00.000000Z',
+                        'generation_version' => 1,
+                        'dispatch_version' => 0,
+                        'created_by' => 42,
+                        'metadata' => ['wave' => 1, 'base_name' => 'Coalition Dawn', 'series_root_id' => 14],
+                        'updated_at' => '2026-12-17T14:03:11.000000Z',
+                        'created_at' => '2026-12-17T14:03:11.000000Z',
+                        'id' => 14,
+                    ]],
+                    'meta' => ['generation_version' => 1],
+                    'links' => ['self' => 'https://nexus.example/admin/milcom/plans/14'],
+                    'message' => 'Mass war plan created.',
+                ],
+                'errors' => [
+                    '422' => 'Validation failed, for example a name shorter than 3 characters or a deadline in the past.',
+                ],
+                'notes' => [
+                    'This response lists only the fields set at creation. Later responses include every column of the operation.',
+                    'Operation statuses: `draft`, `generating`, `review`, `dispatching`, `active`, `completed`, `archived`, `failed`.',
+                ],
+            ],
+            'api.milcom.operations.scope.update' => [
+                'summary' => 'Commit the scope of a plan',
+                'description' => 'Replaces which alliances and nations are on each side, then creates one objective per enemy nation found. Sending it again replaces the previous scope. Targets that cannot be declared on right now (vacation mode or beige) are kept as `hold` objectives that need no team.',
+                'path' => $operationPath,
+                'body' => [
+                    'generation_version' => [...$generation, 'example' => 1],
+                    'friendly_alliance_ids' => ['type' => 'array', 'required' => true, 'description' => 'Alliance IDs fighting on your side. Must be present; may be empty if you list friendly nations instead.', 'example' => [877]],
+                    'enemy_alliance_ids' => ['type' => 'array', 'required' => true, 'description' => 'Alliance IDs to attack. Must be present; may be empty if you list target nations instead.', 'example' => [1290]],
+                    'included_friendly_nation_ids' => ['type' => 'array', 'description' => 'Extra friendly nation IDs from outside the friendly alliances.'],
+                    'excluded_friendly_nation_ids' => ['type' => 'array', 'description' => 'Friendly nation IDs to leave out of team building.'],
+                    'included_target_nation_ids' => ['type' => 'array', 'description' => 'Extra target nation IDs from outside the enemy alliances.'],
+                    'excluded_target_nation_ids' => ['type' => 'array', 'description' => 'Enemy nation IDs that must not become targets.'],
+                    'priority_overrides' => ['type' => 'object', 'description' => 'Priority tier per target, keyed by nation ID. Tiers: `critical`, `high`, `standard`, `hold`.', 'example' => ['612398' => 'critical']],
+                ],
+                'response' => [
+                    'data' => ['operation' => [
+                        ...$operation,
+                        'alliances' => [
+                            ['id' => 31, 'operation_id' => 14, 'alliance_id' => 877, 'role' => 'friendly', 'included' => true, 'metadata' => null, 'created_at' => '2026-12-17T14:05:42.000000Z', 'updated_at' => '2026-12-17T14:05:42.000000Z'],
+                            ['id' => 32, 'operation_id' => 14, 'alliance_id' => 1290, 'role' => 'enemy', 'included' => true, 'metadata' => null, 'created_at' => '2026-12-17T14:05:42.000000Z', 'updated_at' => '2026-12-17T14:05:42.000000Z'],
+                        ],
+                        'nations' => [],
+                    ]],
+                    'meta' => ['generation_version' => 2],
+                    'links' => ['self' => 'https://nexus.example/admin/milcom/plans/14'],
+                    'message' => 'Alliances and targets saved. The teams are ready to build.',
+                ],
+                'errors' => [
+                    '409' => $stale,
+                    '422' => 'An alliance is on both sides, an ID does not exist, neither side has an alliance or nation, no targets were found, the operation is a counter, or the wave is already finalized (clone it to change targets). '.$held,
+                ],
+                'notes' => [
+                    'Committing the scope raises `generation_version`. Use the value in `meta.generation_version` for your next write.',
+                    'Team sizes follow the tier: `critical` wants 3 attackers and needs 2, `high` wants 2 and needs 1, `standard` wants and needs 1, `hold` needs none.',
+                ],
+            ],
+            'api.milcom.operations.recommendations.store' => [
+                'summary' => 'Start building teams',
+                'description' => 'Queues a recommendation run that proposes a team of friendly nations for every open objective. It runs in the background: poll the address in `links.progress` until the run is `succeeded` or `failed`. Starting a new run replaces any run that is still queued or running.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => [...$generation, 'example' => 2]],
+                'response_status' => 202,
+                'response' => [
+                    'data' => ['recommendation_run' => ['id' => 57, 'status' => 'queued']],
+                    'meta' => ['generation_version' => 2],
+                    'links' => ['progress' => 'https://nexus.example/api/v1/milcom/recommendation-runs/57'],
+                    'message' => 'Team building queued.',
+                ],
+                'errors' => ['409' => $stale, '422' => 'Validation failed. '.$held],
+                'notes' => ['Run this again after you edit an objective: teams built for an older `generation_version` cannot be approved.'],
+            ],
+            'api.milcom.operations.objectives.approve' => [
+                'summary' => 'Approve several objectives',
+                'description' => 'Approves the proposed team of each listed objective and reserves an attack slot for every assigned nation. Each objective is checked on its own, so one call can approve some and report others in `failed`.',
+                'path' => $operationPath,
+                'body' => [
+                    'generation_version' => $generation,
+                    'objective_ids' => ['type' => 'array', 'required' => true, 'description' => 'Objective IDs to approve, 1 to 500, no duplicates.', 'example' => [231, 232]],
+                    'override_reason' => ['type' => 'string', 'description' => 'Why the warnings are acceptable, 10 to 1000 characters. Needed for objectives that have warnings.', 'example' => 'Officer accepts the missing Discord account linkage.'],
+                ],
+                'response_status' => 200,
+                'response' => $batch(
+                    ['approved_objective_ids' => [231], 'failed' => [$warningFailure]],
+                    ['attempted_count' => 2, 'approved_count' => 1, 'skipped_count' => 1, 'remaining_count' => 1],
+                    'Approved 1 target. 1 target need review.',
+                ),
+                'errors' => [
+                    '422' => 'Validation failed, for example an objective ID that does not exist. '.$held,
+                ],
+                'notes' => [
+                    'The call answers 200 even when every objective failed. Always read `data.failed`.',
+                    'A stale `generation_version` is reported per objective here, as a `stale_generation` blocker in `data.failed`, not as a 409.',
+                    'Blocker codes you can meet: `no_assignments`, `minimum_team_depth`, `recommendation_not_current`, `warning_override_required`, `partial_counter_requires_reason`, `low_tactical_score`, `snapshot_missing`, `target_snapshot_missing`, `friendly_snapshot_missing`, `capacity_lock_missing`, `wrong_operation`, `stale_generation`, `command_failed`, and game-rule blockers such as `target_beige`. An override reason never bypasses a game rule.',
+                ],
+            ],
+            'api.milcom.operations.objectives.approve-eligible' => [
+                'summary' => 'Approve every objective that is ready',
+                'description' => 'Approves all objectives of a plan that have a proposed team from the current recommendation run and are not on hold. Objectives with warnings or blockers are skipped and reported.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 200,
+                'response' => $batch(
+                    ['approved_objective_ids' => [231, 233], 'failed' => [$warningFailure]],
+                    ['attempted_count' => 3, 'approved_count' => 2, 'skipped_count' => 1, 'remaining_count' => 1],
+                    'Approved 2 targets. 1 target still need review.',
+                ),
+                'errors' => ['409' => $stale, '422' => 'The operation is a counter, or validation failed. '.$held],
+                'notes' => [
+                    '`remaining_count` is how many objectives of the plan still wait for a decision after this call.',
+                    '`data.failed` holds at most 100 rows; `meta.failure_details_truncated` is true when more were skipped than listed.',
+                ],
+            ],
+            'api.milcom.operations.objectives.approve-reviewable' => [
+                'summary' => 'Approve every objective, accepting warnings',
+                'description' => 'Same as approving every ready objective, but also approves objectives that only have warnings, using one shared reason. Hard blockers still stop an objective.',
+                'path' => $operationPath,
+                'body' => [
+                    'generation_version' => $generation,
+                    'override_reason' => ['type' => 'string', 'required' => true, 'description' => 'Why the warnings are acceptable, 10 to 1000 characters. Saved on every assignment approved this way.', 'example' => 'Officers accept the remaining warnings for this wave.'],
+                ],
+                'response_status' => 200,
+                'response' => $batch(
+                    ['approved_objective_ids' => [232]],
+                    ['attempted_count' => 1, 'approved_count' => 1],
+                    'Approved 1 target. They are ready to send to Discord.',
+                ),
+                'errors' => ['409' => $stale, '422' => 'The reason is missing or too short, or the operation is a counter. '.$held],
+            ],
+            'api.milcom.operations.activate' => [
+                'summary' => 'Finalize the wave',
+                'description' => 'Moves a plan to `active` at the `live` stage. Every objective must first be approved, cancelled or on hold; objectives that have no team at all are moved to hold for you. After this the scope is locked and Discord rooms can be created.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 200,
+                'response' => [
+                    'data' => ['operation' => $finalized],
+                    'meta' => ['generation_version' => 6],
+                    'links' => ['self' => 'https://nexus.example/admin/milcom/plans/14'],
+                    'message' => 'Wave finalized. The live dashboard is ready.',
+                ],
+                'errors' => [
+                    '409' => $stale,
+                    '422' => 'Targets with a proposed team still need a decision, no target is approved yet, the operation is a counter, or it has already ended. '.$held,
+                ],
+                'notes' => [
+                    'Calling it again on an active operation changes nothing and answers 200.',
+                    'When targets were moved to hold, `metadata.auto_held_target_count` says how many and `message` mentions it.',
+                ],
+            ],
+            'api.milcom.operations.dispatch' => [
+                'summary' => 'Create Discord rooms for several objectives',
+                'description' => 'Queues a Discord war room for each listed approved objective. The room is created by the Discord bot shortly after; the objective moves to `dispatched`.',
+                'path' => $operationPath,
+                'body' => [
+                    'generation_version' => $generation,
+                    'objective_ids' => ['type' => 'array', 'required' => true, 'description' => 'Approved objective IDs, 1 to 500, no duplicates.', 'example' => [231, 232]],
+                    'override_reason' => ['type' => 'string', 'description' => 'Why the warnings are acceptable, 10 to 1000 characters.'],
+                ],
+                'response_status' => 200,
+                'response' => $batch(
+                    ['dispatched_objective_ids' => [231, 232]],
+                    ['attempted_count' => 2, 'dispatched_count' => 2],
+                    'Queued rooms for 2 targets.',
+                ),
+                'errors' => ['422' => 'Validation failed, for example an objective ID that does not exist. '.$held],
+                'notes' => [
+                    'The call answers 200 even when every objective failed. Always read `data.failed`.',
+                    'For a plan, finalize the wave first. Otherwise each objective fails with the `wave_not_finalized` blocker.',
+                    'An objective that is not approved yet, or an operation without a Discord forum, is reported in `data.failed` with the `command_failed` blocker.',
+                    'Dispatching the same objective twice does not create a second room.',
+                ],
+            ],
+            'api.milcom.operations.dispatch-ready' => [
+                'summary' => 'Create Discord rooms for every approved objective',
+                'description' => 'Queues a Discord war room for every objective of an active plan that is approved and has no room yet.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 200,
+                'response' => $batch(
+                    ['dispatched_objective_ids' => [231, 232, 233]],
+                    ['attempted_count' => 3, 'dispatched_count' => 3],
+                    'Queued rooms for 3 targets.',
+                ),
+                'errors' => ['409' => $stale, '422' => 'The operation is not an active plan: finalize the wave first. '.$held],
+                'notes' => ['When nothing is waiting, the call answers 200 with empty lists and the message "There are no approved targets waiting for a Discord room."'],
+            ],
+            'api.milcom.operations.deliver-in-game' => [
+                'summary' => 'Send assignments as in-game messages',
+                'description' => 'Queues one Politics & War in-game message per approved assignment of a finalized wave, telling each member their target and teammates. Messages already queued or sent are left alone, so the call is safe to repeat.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 202,
+                'response' => [
+                    'data' => ['deliveries' => ['queued' => 3, 'already_queued' => 0, 'already_sent' => 0]],
+                    'meta' => ['generation_version' => 6],
+                    'links' => [],
+                    'message' => 'Queued 3 in-game assignments.',
+                ],
+                'errors' => ['409' => $stale, '422' => 'The wave is not finalized, or there are no approved assignments to send. '.$held],
+            ],
+            'api.milcom.operations.complete' => [
+                'summary' => 'End an operation',
+                'description' => 'Closes the operation: open objectives are closed, reserved attack slots are released and the status becomes `completed`.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 200,
+                'response' => [
+                    'data' => ['operation' => [
+                        ...$finalized,
+                        'status' => 'completed',
+                        'current_stage' => 'complete',
+                        'dispatch_version' => 1,
+                        'dispatched_at' => '2026-12-17T15:21:07.000000Z',
+                        'completed_at' => '2026-12-22T09:00:00.000000Z',
+                        'updated_at' => '2026-12-22T09:00:00.000000Z',
+                    ]],
+                    'meta' => ['generation_version' => 6],
+                    'links' => ['self' => 'https://nexus.example/admin/milcom/archive/14'],
+                    'message' => 'Operation ended. Its final history is ready.',
+                ],
+                'errors' => ['409' => $stale, '422' => 'A declared war is still being updated; wait and retry. '.$held],
+                'notes' => ['Calling it again on a completed or archived operation changes nothing and answers 200.'],
+            ],
+            'api.milcom.operations.archive' => [
+                'summary' => 'Archive a completed operation',
+                'description' => 'Moves a completed operation to `archived`, which takes it off the active lists.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 200,
+                'response' => [
+                    'data' => ['operation' => [
+                        ...$finalized,
+                        'status' => 'archived',
+                        'current_stage' => 'archived',
+                        'dispatch_version' => 1,
+                        'dispatched_at' => '2026-12-17T15:21:07.000000Z',
+                        'completed_at' => '2026-12-22T09:00:00.000000Z',
+                        'archived_at' => '2026-12-22T09:05:00.000000Z',
+                        'updated_at' => '2026-12-22T09:05:00.000000Z',
+                    ]],
+                    'meta' => ['generation_version' => 6],
+                    'links' => ['self' => 'https://nexus.example/admin/milcom/archive'],
+                    'message' => 'Plan archived.',
+                ],
+                'errors' => ['409' => $stale, '422' => 'The operation is not completed yet. '.$held],
+            ],
+            'api.milcom.operations.clone' => [
+                'summary' => 'Start the next wave',
+                'description' => 'Creates a new draft plan from an existing one. It copies the alliances, nations and targets, takes the next wave number in the series and starts with no teams.',
+                'path' => $operationPath,
+                'body' => ['generation_version' => $generation],
+                'response_status' => 201,
+                'response' => [
+                    'data' => ['operation' => [
+                        'type' => 'plan',
+                        'name' => 'Coalition Dawn - Wave 2',
+                        'doctrine_version' => 'fixed-v1',
+                        'default_war_type' => 'ORDINARY',
+                        'default_war_reason' => 'Alliance operations',
+                        'discord_forum_id' => '223456789012345678',
+                        'deadline_at' => '2026-12-19T18:00:00.000000Z',
+                        'metadata' => ['wave' => 2, 'base_name' => 'Coalition Dawn', 'series_root_id' => 14, 'finalized_at' => null, 'auto_held_target_count' => 0, 'source_operation_id' => 14],
+                        'status' => 'draft',
+                        'current_stage' => 'scope',
+                        'generation_version' => 1,
+                        'dispatch_version' => 0,
+                        'created_by' => 42,
+                        'updated_at' => '2026-12-22T09:10:00.000000Z',
+                        'created_at' => '2026-12-22T09:10:00.000000Z',
+                        'id' => 15,
+                    ]],
+                    'meta' => ['generation_version' => 1],
+                    'links' => ['self' => 'https://nexus.example/admin/milcom/plans/15'],
+                    'message' => 'New wave created.',
+                ],
+                'errors' => ['409' => $stale, '422' => 'Validation failed. '.$held],
+                'notes' => [
+                    'Send the `generation_version` of the operation you are copying. `meta.generation_version` in the answer belongs to the new operation.',
+                    'The answer can also carry the `alliances`, `nations` and `objectives` of the source operation that were loaded while copying. Read the new operation by its `id` instead of relying on them.',
+                ],
+            ],
+        ],
+    ];
+})();

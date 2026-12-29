@@ -5,8 +5,6 @@ namespace App\Http\Controllers;
 use App\Exceptions\UserErrorException;
 use App\Http\Requests\MemberTransferSearchRequest;
 use App\Models\MemberTransfer;
-use App\Models\Nation;
-use App\Services\AllianceMembershipService;
 use App\Services\MemberTransferService;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -81,42 +79,15 @@ class MemberTransferController extends Controller
         }
     }
 
-    public function search(MemberTransferSearchRequest $request, AllianceMembershipService $membershipService): JsonResponse
+    public function search(MemberTransferSearchRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $query = trim($validated['q']);
-        $limit = (int) ($validated['limit'] ?? 10);
-        $allianceIds = $membershipService->getAllianceIds();
-
-        $results = Nation::query()
-            ->whereIn('alliance_id', $allianceIds)
-            ->where(function ($builder) use ($query) {
-                $builder->where('nation_name', 'like', "%{$query}%")
-                    ->orWhere('leader_name', 'like', "%{$query}%")
-                    ->orWhere('id', $query);
-            })
-            ->with(['accounts' => function ($builder) {
-                $builder->where('frozen', false)
-                    ->orderBy('name');
-            }])
-            ->orderBy('nation_name')
-            ->limit($limit)
-            ->get()
-            ->map(function (Nation $nation) {
-                return [
-                    'nation_id' => $nation->id,
-                    'nation_name' => $nation->nation_name,
-                    'leader_name' => $nation->leader_name,
-                    'accounts' => $nation->accounts->map(fn ($account) => [
-                        'id' => $account->id,
-                        'name' => $account->name,
-                    ])->values(),
-                ];
-            })
-            ->values();
 
         return response()->json([
-            'results' => $results,
+            'results' => $this->memberTransferService->searchRecipients(
+                trim($validated['q']),
+                (int) ($validated['limit'] ?? 10)
+            ),
         ]);
     }
 }

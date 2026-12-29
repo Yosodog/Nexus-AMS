@@ -12,9 +12,9 @@ use App\Models\Offshore;
 use App\Models\OffshoreGuardrail;
 use App\Models\OffshoreTransfer;
 use App\Services\AuditLogger;
+use App\Services\Finance\StaffOffshoreService;
 use App\Services\MainBankService;
 use App\Services\OffshoreService;
-use App\Services\OffshoreTransferService;
 use App\Services\PWHelperService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,9 +25,9 @@ class OffshoreController extends Controller
 {
     public function __construct(
         private readonly OffshoreService $offshoreService,
-        private readonly OffshoreTransferService $transferService,
         private readonly MainBankService $mainBankService,
         private readonly AuditLogger $auditLogger,
+        private readonly StaffOffshoreService $staffOffshores,
     ) {}
 
     public function index(Request $request): View
@@ -332,21 +332,7 @@ class OffshoreController extends Controller
     {
         Gate::authorize('manage-offshores');
 
-        $balances = $this->offshoreService->refreshBalances($offshore, true);
-
-        event(new OffshoreCacheInvalidated($offshore->id, 'refresh'));
-
-        $this->auditLogger->success(
-            category: 'offshore',
-            action: 'offshore_balances_refreshed',
-            subject: $offshore,
-            context: [
-                'data' => [
-                    'balances' => $balances,
-                ],
-            ],
-            message: 'Offshore balances refreshed.'
-        );
+        $balances = $this->staffOffshores->refreshOffshore($offshore);
 
         return redirect()->route('admin.offshores.index')->with([
             'alert-message' => 'Balances refreshed: '.implode(', ', $this->formatBalancesForMessage($balances)),
@@ -356,24 +342,16 @@ class OffshoreController extends Controller
 
     public function transfer(ManualOffshoreTransferRequest $request): RedirectResponse
     {
-        $source = null;
-        $destination = null;
-        $transfer = null;
-
-        if ($request->input('source_type') === OffshoreTransfer::TYPE_OFFSHORE) {
-            $source = Offshore::findOrFail((int) $request->input('source_offshore_id'));
-        }
-
-        if ($request->input('destination_type') === OffshoreTransfer::TYPE_OFFSHORE) {
-            $destination = Offshore::findOrFail((int) $request->input('destination_offshore_id'));
-        }
-
         try {
-            $transfer = $this->transferService->transfer(
+            $this->staffOffshores->manualTransfer(
                 $request->input('source_type'),
-                $source,
+                $request->input('source_type') === OffshoreTransfer::TYPE_OFFSHORE
+                    ? (int) $request->input('source_offshore_id')
+                    : null,
                 $request->input('destination_type'),
-                $destination,
+                $request->input('destination_type') === OffshoreTransfer::TYPE_OFFSHORE
+                    ? (int) $request->input('destination_offshore_id')
+                    : null,
                 $request->validatedResources(),
                 $request->user(),
                 $request->input('note')
@@ -385,25 +363,6 @@ class OffshoreController extends Controller
             ]);
         }
 
-        $this->auditLogger->recordAfterCommit(
-            category: 'offshore',
-            action: 'offshore_transfer_manual',
-            outcome: 'success',
-            severity: 'warning',
-            subject: $transfer,
-            context: [
-                'data' => [
-                    'source_type' => $request->input('source_type'),
-                    'source_offshore_id' => $source?->id,
-                    'destination_type' => $request->input('destination_type'),
-                    'destination_offshore_id' => $destination?->id,
-                    'resources' => $request->validatedResources(),
-                    'note' => $request->input('note'),
-                ],
-            ],
-            message: 'Manual offshore transfer dispatched.'
-        );
-
         return redirect()->route('admin.offshores.index')->with([
             'alert-message' => 'Manual transfer dispatched successfully.',
             'alert-type' => 'success',
@@ -414,18 +373,7 @@ class OffshoreController extends Controller
     {
         Gate::authorize('manage-offshores');
 
-        $balances = $this->mainBankService->refreshBalances();
-
-        $this->auditLogger->success(
-            category: 'offshore',
-            action: 'main_bank_balances_refreshed',
-            context: [
-                'data' => [
-                    'balances' => $balances,
-                ],
-            ],
-            message: 'Main bank balances refreshed.'
-        );
+        $balances = $this->staffOffshores->refreshMainBank();
 
         return redirect()->route('admin.offshores.index')->with([
             'alert-message' => 'Main bank balances refreshed: '.implode(', ', $this->formatBalancesForMessage($balances)),
@@ -437,33 +385,8 @@ class OffshoreController extends Controller
     {
         Gate::authorize('manage-offshores');
 
-        $balances = $this->mainBankService->refreshBalances();
-        $transfer = null;
-
-        $payload = collect(PWHelperService::resources())
-            ->mapWithKeys(fn (string $resource) => [
-                $resource => (float) ($balances[$resource] ?? 0),
-            ])
-            ->filter(fn (float $amount) => $amount > 0)
-            ->all();
-
-        if (empty($payload)) {
-            return redirect()->route('admin.offshores.index')->with([
-                'alert-message' => 'Main bank is already empty—no transfer was dispatched.',
-                'alert-type' => 'info',
-            ]);
-        }
-
         try {
-            $transfer = $this->transferService->transfer(
-                OffshoreTransfer::TYPE_MAIN,
-                null,
-                OffshoreTransfer::TYPE_OFFSHORE,
-                $offshore,
-                $payload,
-                $request->user(),
-                sprintf('Main bank sweep into %s', $offshore->name)
-            );
+            $sweep = $this->staffOffshores->sweepMainBank($offshore, $request->user());
         } catch (OffshoreTransferException $exception) {
             return redirect()->route('admin.offshores.index')->with([
                 'alert-message' => 'Main bank sweep failed: '.$exception->getMessage(),
@@ -471,26 +394,12 @@ class OffshoreController extends Controller
             ]);
         }
 
-        $this->mainBankService->refreshBalances();
-        $this->offshoreService->refreshBalances($offshore, true);
-        event(new OffshoreCacheInvalidated($offshore->id, 'main-bank-sweep'));
-
-        $this->auditLogger->recordAfterCommit(
-            category: 'offshore',
-            action: 'main_bank_sweep',
-            outcome: 'success',
-            severity: 'warning',
-            subject: $transfer,
-            context: [
-                'related' => [
-                    ['type' => 'Offshore', 'id' => (string) $offshore->id, 'role' => 'destination'],
-                ],
-                'data' => [
-                    'resources' => $payload,
-                ],
-            ],
-            message: 'Main bank sweep dispatched.'
-        );
+        if ($sweep['transfer'] === null) {
+            return redirect()->route('admin.offshores.index')->with([
+                'alert-message' => 'Main bank is already empty—no transfer was dispatched.',
+                'alert-type' => 'info',
+            ]);
+        }
 
         return redirect()->route('admin.offshores.index')->with([
             'alert-message' => sprintf('Main bank sweep dispatched to %s.', $offshore->name),

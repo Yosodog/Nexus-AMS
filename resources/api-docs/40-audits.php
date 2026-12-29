@@ -1,0 +1,173 @@
+<?php
+
+$finding = [
+    'id' => 812,
+    'rule' => [
+        'name' => 'Minimum steel stockpile',
+        'description' => 'Every member keeps enough steel on hand to rebuild after a war.',
+        'priority' => 'high',
+        'remediation_guidance' => 'Buy or produce steel until you hold at least 2,000 per city.',
+        'revision' => 3,
+    ],
+    'target_type' => 'nation',
+    'city' => null,
+    'summary' => 'Alert when steel is below 42,000.',
+    'evidence' => [[
+        'scope' => 'criteria',
+        'condition' => 'Steel is below 42,000',
+        'field_label' => 'Steel',
+        'operator_label' => 'is below',
+        'observed' => 21000,
+        'observed_display' => '21,000',
+        'expected' => 42000,
+        'expected_display' => '42,000',
+        'matched' => true,
+    ]],
+    'first_detected_at' => '2026-12-14T06:00:02+00:00',
+    'last_evaluated_at' => '2026-12-17T06:00:03+00:00',
+    'due_at' => '2026-12-21T00:00:00+00:00',
+    'overdue' => false,
+    'acknowledged_at' => null,
+    'snoozed' => false,
+    'snoozed_until' => null,
+    'waived' => false,
+    'waived_until' => null,
+    'remediation_note' => null,
+];
+
+$notMember = 'Only current alliance members (not applicants) can use audits. Also returned when your account has no linked nation.';
+
+return [
+    'key' => 'audits',
+    'title' => 'Audits and build recommendation',
+    'audience' => 'member',
+    'order' => 40,
+    'summary' => 'The audit findings open against your nation and cities, the actions you can take on them, and the city build the site recommends for you.',
+    'endpoints' => [
+        'api.v1.audits.index' => [
+            'summary' => 'List your audit findings',
+            'description' => 'Returns every finding currently open against your nation or one of your cities, most urgent first (high, medium, low, info), together with counts and the 25 most recent changes to your findings. A finding disappears on its own once a later audit run no longer matches it.',
+            'response' => [
+                'data' => [
+                    'summary' => ['total' => 1, 'high_priority' => 1, 'overdue' => 0],
+                    'findings' => [$finding],
+                    'history' => [[
+                        'id' => 5521,
+                        'audit_result_id' => 812,
+                        'event_type' => 'opened',
+                        'rule' => ['name' => 'Minimum steel stockpile', 'priority' => 'high', 'revision' => 3, 'summary' => 'Alert when steel is below 42,000.'],
+                        'city' => null,
+                        'details' => (object) [],
+                        'occurred_at' => '2026-12-14T06:00:02+00:00',
+                    ]],
+                ],
+            ],
+            'errors' => ['403' => $notMember],
+            'notes' => [
+                'This list is not paginated: it is always the complete set of open findings.',
+                '`city` is set (`{"id": ..., "name": ...}`) when `target_type` is `city` and `null` for nation-wide findings.',
+                '`evidence` only contains the conditions members are allowed to see, so it can be empty even though the finding matched; fall back to `summary`.',
+                '`overdue` is true once `due_at` has passed. `snoozed` only pauses Discord reminders; `waived` means staff have excused the finding until `waived_until`. Neither removes the finding from this list.',
+                '`history[].event_type` is one of `opened`, `resolved`, `acknowledged`, `snoozed`, `waived`, `admin_updated`, `rule_revised`, `rule_disabled`, `migration_disabled`, `removed_ineligible`. `history[].details` may carry `note_present`, `snoozed_until`, `waived_until`, `due_at`, `waiver_cleared`, `previous_revision` and `new_revision`.',
+            ],
+        ],
+        'api.v1.audits.results.acknowledge' => [
+            'summary' => 'Acknowledge a finding',
+            'description' => 'Records that you have seen the finding and, optionally, what you are doing about it. Acknowledging does not close the finding or stop reminders.',
+            'path' => ['auditResult' => ['type' => 'integer', 'description' => 'The finding `id` from the audit list.', 'example' => 812]],
+            'body' => [
+                'note' => ['type' => 'string', 'description' => 'Optional remediation note, at most 500 characters. HTML is stripped. Leaving it out keeps the existing note.', 'example' => 'Buying steel over the next two days.'],
+            ],
+            'response' => ['data' => [...$finding, 'acknowledged_at' => '2026-12-17T14:10:44+00:00', 'remediation_note' => 'Buying steel over the next two days.']],
+            'response_status' => 200,
+            'errors' => [
+                '403' => $notMember,
+                '404' => 'The finding does not exist or belongs to another nation.',
+                '422' => 'The note is longer than 500 characters.',
+            ],
+        ],
+        'api.v1.audits.results.snooze' => [
+            'summary' => 'Snooze reminders for a finding',
+            'description' => 'Pauses the Discord reminders for one finding for a number of hours. The finding stays open and stays in the audit list.',
+            'path' => ['auditResult' => ['type' => 'integer', 'description' => 'The finding `id` from the audit list.', 'example' => 812]],
+            'body' => [
+                'hours' => ['type' => 'integer', 'required' => true, 'description' => 'How long to pause reminders, from 1 to 168 hours (one week).', 'example' => 24],
+            ],
+            'response' => ['data' => [...$finding, 'snoozed' => true, 'snoozed_until' => '2026-12-18T14:10:44+00:00']],
+            'response_status' => 200,
+            'errors' => [
+                '403' => $notMember,
+                '404' => 'The finding does not exist or belongs to another nation.',
+                '422' => '`hours` is missing or outside 1-168.',
+            ],
+            'notes' => ['Snoozing again replaces the previous snooze; the new end time counts from now.'],
+        ],
+        'api.v1.build-recommendation.show' => [
+            'summary' => 'Get your build recommendation',
+            'description' => 'The city build the site currently recommends for your nation, with the daily profit and city statistics it was calculated to produce.',
+            'response' => [
+                'data' => [
+                    'state' => 'ready',
+                    'recommendation' => [
+                        'build' => [
+                            'infra_needed' => 2500,
+                            'imp_total' => 50,
+                            'imp_coalpower' => 0,
+                            'imp_nuclearpower' => 2,
+                            'imp_farm' => 0,
+                            'imp_steelmill' => 5,
+                            'imp_supermarket' => 4,
+                            'imp_bank' => 5,
+                            'imp_barracks' => 0,
+                        ],
+                        'improvements' => [
+                            ['group' => 'power', 'items' => [['field' => 'nuclear_power', 'label' => 'Nuclear Power Plant', 'count' => 2]]],
+                            ['group' => 'raw_resource', 'items' => []],
+                            ['group' => 'manufacturing', 'items' => [['field' => 'steel_mill', 'label' => 'Steel Mill', 'count' => 5]]],
+                            ['group' => 'commerce_support', 'items' => [
+                                ['field' => 'supermarket', 'label' => 'Supermarket', 'count' => 4],
+                                ['field' => 'bank', 'label' => 'Bank', 'count' => 5],
+                            ]],
+                            ['group' => 'military', 'items' => []],
+                        ],
+                        'infra_needed' => 2500,
+                        'land_used' => 3000.0,
+                        'improvement_slots_used' => 50,
+                        'improvement_slots_available' => 50,
+                        'cities_below_target' => 2,
+                        'infrastructure_shortfall' => 600.0,
+                        'converted_profit_per_day' => 14250000.5,
+                        'money_profit_per_day' => 9800000.25,
+                        'disease' => 1.2,
+                        'pollution' => 120,
+                        'crime' => 0.4,
+                        'commerce' => 100,
+                        'population' => 412000,
+                        'price_basis' => '24h average trade prices',
+                        'market' => ['stale' => false, 'fallback_resources' => [], 'calculated_at' => '2026-12-17T12:00:00+00:00'],
+                        'calculated_at' => '2026-12-17T12:05:31+00:00',
+                    ],
+                ],
+            ],
+            'errors' => ['403' => $notMember],
+            'notes' => [
+                '`state` is `ready` (a recommendation is included), `recalculating` (an older one exists but is being recomputed, so `recommendation` is `null`) or `not_generated` (`recommendation` is `null`; request one with the regenerate endpoint).',
+                '`build` is the raw build in the format Politics & War accepts for bulk city import. `improvements` is the same build grouped for display; groups with nothing built have an empty `items` list.',
+                '`converted_profit_per_day` values produced resources at market prices; `money_profit_per_day` is cash only. `cities_below_target` cities need `infrastructure_shortfall` more infrastructure in total before the build fits everywhere.',
+                '`market.stale` and `market.fallback_resources` warn that some prices behind the calculation were old or substituted.',
+            ],
+        ],
+        'api.v1.build-recommendation.regenerate' => [
+            'summary' => 'Regenerate your build recommendation',
+            'description' => 'Queues a fresh calculation for your nation. It runs in the background: poll `GET /build-recommendation` and watch `calculated_at` change.',
+            'response' => ['data' => ['queued' => true]],
+            'response_status' => 202,
+            'errors' => [
+                '403' => $notMember,
+                '429' => 'You asked too often: at most 2 requests a minute per user and 6 an hour per nation, shared with the website button.',
+                '503' => 'Code `build_inputs_unavailable`: market prices or other calculation inputs are temporarily missing. The current recommendation stays in place; try again later.',
+            ],
+            'notes' => ['Only one calculation per nation is queued at a time. A second request within a few minutes is accepted but does not start another run.'],
+        ],
+    ],
+];

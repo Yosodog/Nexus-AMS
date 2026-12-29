@@ -16,12 +16,12 @@ use App\Models\AlertSubscription;
 use App\Models\User;
 use App\Services\Alerts\AlertActivityService;
 use App\Services\Alerts\AlertSubscriptionService;
+use App\Services\Alerts\AlertTestRateLimiter;
 use App\Services\Alerts\AlertUserSettingsService;
 use DateTimeZone;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 
 class AlertSubscriptionController extends Controller
 {
@@ -211,12 +211,7 @@ class AlertSubscriptionController extends Controller
 
     private function consumeTestAttempt(User $user): bool
     {
-        return RateLimiter::attempt(
-            'alert-test:user:'.$user->id,
-            3,
-            fn (): bool => true,
-            60,
-        ) !== false;
+        return app(AlertTestRateLimiter::class)->attempt($user);
     }
 
     private function redirect(string $message, string $type = 'success'): RedirectResponse

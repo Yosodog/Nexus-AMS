@@ -114,6 +114,9 @@ Route::post('/settings/audit-retention', [SecurityRetentionSettingsController::c
 Route::post('/settings/account-inactivity-auto-disable', [SecurityRetentionSettingsController::class, 'updateUserInactivity'])->name(
     'admin.settings.account-inactivity-auto-disable'
 );
+Route::post('/settings/api-access', [SecurityRetentionSettingsController::class, 'updateApiAccess'])
+    ->middleware('throttle:10,1')
+    ->name('admin.settings.api-access');
 Route::post('/settings/pending-requests/release-stale', [PendingRequestRecoveryController::class, 'store'])->name(
     'admin.settings.pending-requests.release-stale'
 );

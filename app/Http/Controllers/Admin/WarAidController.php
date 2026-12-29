@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\WarAid\ApproveWarAidRequest;
 use App\Models\WarAidRequest;
 use App\Services\AuditLogger;
-use App\Services\PWHelperService;
 use App\Services\SettingService;
 use App\Services\WarAidService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -14,7 +14,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
 class WarAidController extends Controller
 {
@@ -44,16 +43,11 @@ class WarAidController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function approve(Request $request, WarAidRequest $aidRequest, WarAidService $warAidService)
+    public function approve(ApproveWarAidRequest $request, WarAidRequest $aidRequest, WarAidService $warAidService)
     {
         $this->authorize('manage-war-aid');
 
-        $data = $request->validate(
-            collect(PWHelperService::resources())->mapWithKeys(fn ($r) => [$r => ['nullable', 'integer', 'min:0']]
-            )->toArray()
-        );
-
-        $warAidService->approveAidRequest($aidRequest, $data);
+        $warAidService->approveAidRequest($aidRequest, $request->validated());
 
         return back()->with([
             'alert-message' => 'Aid request approved.',

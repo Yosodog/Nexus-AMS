@@ -1,5 +1,6 @@
 import './bootstrap';
 import { initAdminSidebars } from './admin-sidebar';
+import { initApiDocs } from './api-docs';
 import { initCommandPalettes } from './command-palette';
 import { initializeCopyActions } from './copy-action';
 import { initializeFormRecovery } from './form-recovery';
@@ -683,6 +684,7 @@ const initAppUi = (root = document) => {
     initGrantRequirementBuilders(root);
     initializePasskeys(root);
     initRaidFinders(root);
+    initApiDocs(root);
 };
 
 if (document.readyState === 'loading') {

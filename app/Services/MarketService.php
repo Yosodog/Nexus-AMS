@@ -47,6 +47,28 @@ class MarketService
     }
 
     /**
+     * Whether the user may open the alliance market: their nation must be in the alliance.
+     */
+    public function userCanViewMarket(?User $user): bool
+    {
+        return $user !== null && $this->membershipService->contains($user->nation?->alliance_id);
+    }
+
+    /**
+     * The user's most recent sales to the market, newest first.
+     *
+     * @return Collection<int, MarketTransaction>
+     */
+    public function recentTransactionsFor(User $user, int $limit = 20): Collection
+    {
+        return MarketTransaction::query()
+            ->where('user_id', $user->id)
+            ->latest()
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
      * @param  Collection<int, MarketResource>  $resources
      * @return array<int, array<string, mixed>>
      */

@@ -19,7 +19,7 @@ class RouteContractTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ENHANCED_ROUTE_CONTRACT_SHA256 = '26f01da1d212b160fabf1844ccd560397f09a8953083c60f8146a32d181359a1';
+    private const ENHANCED_ROUTE_CONTRACT_SHA256 = '22aae0e5793d3d9984f1ebefbd94650584952d184038e44203322b34734b7ed6';
 
     public function createApplication(): Application
     {
@@ -74,8 +74,8 @@ class RouteContractTest extends TestCase
             }
         }
 
-        $this->assertCount(642, $expected);
-        $this->assertCount(642, $actual);
+        $this->assertCount(865, $expected);
+        $this->assertCount(865, $actual);
 
         foreach ($expected as $index => $expectedRoute) {
             $this->assertSame(
@@ -109,7 +109,7 @@ class RouteContractTest extends TestCase
     {
         $contract = $this->enhancedRouteContract($this->app);
 
-        $this->assertCount(642, $contract);
+        $this->assertCount(865, $contract);
         $this->assertSame(
             self::ENHANCED_ROUTE_CONTRACT_SHA256,
             hash('sha256', $this->canonicalJson($contract)),

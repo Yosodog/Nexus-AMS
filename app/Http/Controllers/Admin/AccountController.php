@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\DeleteDirectDepositBracketsRequest;
+use App\Http\Requests\Admin\StoreDirectDepositBracketRequest;
 use App\Http\Requests\Admin\UpdateDirectDepositBracketsRequest;
 use App\Models\Account;
 use App\Models\DirectDepositEnrollment;
@@ -11,12 +13,12 @@ use App\Models\DirectDepositTaxBracket;
 use App\Models\MMRAssistantPurchase;
 use App\Models\Transaction;
 use App\Services\AccountService;
-use App\Services\AllianceMembershipService;
 use App\Services\AuditLogger;
+use App\Services\DirectDepositBracketService;
+use App\Services\Finance\StaffAccountService;
+use App\Services\Finance\StaffWithdrawalService;
 use App\Services\MainBankService;
 use App\Services\OffshoreService;
-use App\Services\PWHelperService;
-use App\Services\SelfApprovalGuard;
 use App\Services\SettingService;
 use App\Services\WithdrawalLimitService;
 use Closure;
@@ -29,7 +31,6 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Request as RequestFacade;
 
 class AccountController extends Controller
@@ -37,8 +38,9 @@ class AccountController extends Controller
     use AuthorizesRequests;
 
     public function __construct(
-        private SelfApprovalGuard $selfApprovalGuard,
         private AuditLogger $auditLogger,
+        private StaffAccountService $accounts,
+        private StaffWithdrawalService $withdrawals,
     ) {}
 
     /**
@@ -52,20 +54,11 @@ class AccountController extends Controller
             $this->authorize('manage-accounts');
         }
 
-        $canViewAllianceLiquidity = $request->user()->can('view-offshores')
-            || $request->user()->can('view-financial-reports');
+        $canViewAllianceLiquidity = $this->accounts->canViewAllianceLiquidity($request->user());
         $canViewDirectDeposit = $request->user()->can('view-dd');
         $canViewMmr = $request->user()->can('view-mmr');
 
-        $membership = app(AllianceMembershipService::class);
-        $allianceIds = $membership->getAllianceIds();
-
-        $accounts = Account::with('user')
-            ->whereHas('nation', function ($q) use ($allianceIds) {
-                $q->whereIn('alliance_id', $allianceIds);
-            })
-            ->orderBy('nation_id')
-            ->get();
+        $accounts = $this->accounts->allianceAccountsQuery()->get();
 
         $brackets = collect();
         $enrollments = collect();
@@ -106,24 +99,8 @@ class AccountController extends Controller
                 ->withQueryString()
                 ->fragment('mmr-assistant')
             : null;
-        $pendingWithdrawals = Transaction::query()
-            ->with(['fromAccount.nation', 'fromAccount.user', 'nation'])
-            ->where('transaction_type', 'withdrawal')
-            ->where('requires_admin_approval', true)
-            ->where(function ($query): void {
-                $query->whereNull('bank_attempt_status')
-                    ->orWhere('bank_attempt_status', '!=', Transaction::BANK_ATTEMPT_NEEDS_RECONCILIATION);
-            })
-            ->whereNull('approved_at')
-            ->whereNull('denied_at')
-            ->orderBy('created_at')
-            ->get();
-        $withdrawalReconciliations = Transaction::query()
-            ->with(['fromAccount.nation', 'fromAccount.user', 'nation', 'approvedBy'])
-            ->where('transaction_type', 'withdrawal')
-            ->where('bank_attempt_status', Transaction::BANK_ATTEMPT_NEEDS_RECONCILIATION)
-            ->orderBy('bank_attempted_at')
-            ->get();
+        $pendingWithdrawals = $this->withdrawals->pendingApprovalQuery()->get();
+        $withdrawalReconciliations = $this->withdrawals->reconciliationQuery()->get();
         $withdrawalLimits = WithdrawalLimitService::limits();
         $maxDailyWithdrawals = SettingService::getWithdrawMaxDailyCount();
 
@@ -175,16 +152,7 @@ class AccountController extends Controller
 
         $transactions = AccountService::getRelatedTransactions($accounts, 500);
         $manualTransactions = AccountService::getRelatedManualTransactions($accounts, 500);
-        $stuckTransactions = Transaction::query()
-            ->with(['nation', 'fromAccount', 'toAccount'])
-            ->where('from_account_id', $accounts->id)
-            ->where('transaction_type', 'withdrawal')
-            ->where('is_pending', true)
-            ->whereNull('sent_at')
-            ->whereNull('refunded_at')
-            ->whereNull('denied_at')
-            ->orderBy('created_at', 'asc')
-            ->get();
+        $stuckTransactions = $this->accounts->stuckWithdrawalsQuery($accounts)->get();
         $directDepositLogs = DirectDepositLog::query()
             ->where('account_id', $accounts->id)
             ->latest('created_at')
@@ -214,21 +182,7 @@ class AccountController extends Controller
     {
         $this->authorize('manage-accounts');
 
-        $updated = AccountService::setFrozen($account, true);
-
-        if ($updated) {
-            $this->auditLogger->success(
-                category: 'finance',
-                action: 'account_frozen',
-                subject: $account,
-                context: [
-                    'related' => [
-                        ['type' => 'Nation', 'id' => (string) $account->nation_id, 'role' => 'owner'],
-                    ],
-                ],
-                message: 'Account frozen.'
-            );
-        }
+        $updated = $this->accounts->setFrozen($account, true);
 
         return back()->with([
             'alert-message' => $updated ? 'Account frozen successfully.' : 'Account is already frozen.',
@@ -243,21 +197,7 @@ class AccountController extends Controller
     {
         $this->authorize('manage-accounts');
 
-        $updated = AccountService::setFrozen($account, false);
-
-        if ($updated) {
-            $this->auditLogger->success(
-                category: 'finance',
-                action: 'account_unfrozen',
-                subject: $account,
-                context: [
-                    'related' => [
-                        ['type' => 'Nation', 'id' => (string) $account->nation_id, 'role' => 'owner'],
-                    ],
-                ],
-                message: 'Account unfrozen.'
-            );
-        }
+        $updated = $this->accounts->setFrozen($account, false);
 
         return back()->with([
             'alert-message' => $updated ? 'Account unfrozen successfully.' : 'Account was not frozen.',
@@ -274,157 +214,9 @@ class AccountController extends Controller
     {
         $this->authorize('manage-accounts');
 
-        $this->selfApprovalGuard->ensureNotSelf(
-            requestNationId: $transaction->nation_id,
-            context: 'refund your own withdrawal request'
+        return back()->with(
+            $this->withdrawals->refund($transaction, auth()->id(), RequestFacade::ip())->toAlert()
         );
-
-        if (! $transaction->isNationWithdrawal()) {
-            abort(403, 'This transaction cannot be refunded.');
-        }
-
-        if ($transaction->denied_at) {
-            abort(403, 'Denied withdrawals cannot be refunded.');
-        }
-
-        if ($transaction->requiresBankReconciliation()) {
-            return back()->with([
-                'alert-message' => 'This withdrawal may already have been sent. Resolve its reconciliation record before returning any funds.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($transaction->sent_at || $transaction->bank_record_id || $transaction->bank_processing_at) {
-            return back()->with([
-                'alert-message' => 'This withdrawal is already processing or sent and cannot be refunded automatically.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($transaction->isRefunded()) {
-            return back()->with([
-                'alert-message' => 'This transaction has already been refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        $adjustment = [];
-        foreach (PWHelperService::resources() as $resource) {
-            $adjustment[$resource] = $transaction->$resource;
-        }
-
-        $adjustment['note'] = "Refund for Transaction #{$transaction->id}";
-
-        $result = DB::transaction(function () use ($transaction, $adjustment) {
-            $lockedTransaction = Transaction::query()
-                ->lockForUpdate()
-                ->find($transaction->id);
-
-            if (! $lockedTransaction) {
-                return 'missing';
-            }
-
-            if ($lockedTransaction->denied_at) {
-                return 'denied';
-            }
-
-            if ($lockedTransaction->requiresBankReconciliation()) {
-                return 'reconciliation';
-            }
-
-            if ($lockedTransaction->isRefunded()) {
-                return 'refunded';
-            }
-
-            if ($lockedTransaction->sent_at || $lockedTransaction->bank_record_id) {
-                return 'sent';
-            }
-
-            if ($lockedTransaction->bank_processing_at) {
-                return 'processing';
-            }
-
-            $fromAccount = $lockedTransaction->fromAccount;
-            if (! $fromAccount) {
-                return 'account-missing';
-            }
-
-            $lockedTransaction->is_pending = false;
-            $lockedTransaction->refunded_at = now();
-            $lockedTransaction->bank_processing_at = null;
-            $lockedTransaction->save();
-
-            AccountService::adjustAccountBalance(
-                $fromAccount,
-                $adjustment,
-                auth()->id(),
-                RequestFacade::ip()
-            );
-
-            return 'ok';
-        });
-
-        if ($result === 'refunded') {
-            return back()->with([
-                'alert-message' => 'This transaction has already been refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'account-missing') {
-            return back()->with([
-                'alert-message' => 'Original sender account not found.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'denied') {
-            return back()->with([
-                'alert-message' => 'Denied withdrawals cannot be refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'reconciliation') {
-            return back()->with([
-                'alert-message' => 'This withdrawal may already have been sent. Resolve its reconciliation record before returning any funds.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'processing' || $result === 'sent') {
-            return back()->with([
-                'alert-message' => 'This withdrawal is already processing or sent and cannot be refunded automatically.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'ok') {
-            $this->auditLogger->recordAfterCommit(
-                category: 'finance',
-                action: 'withdrawal_refunded',
-                outcome: 'success',
-                severity: 'info',
-                subject: $transaction,
-                context: [
-                    'related' => [
-                        ['type' => 'Account', 'id' => (string) $transaction->from_account_id, 'role' => 'from_account'],
-                    ],
-                    'data' => [
-                        'nation_id' => $transaction->nation_id,
-                        'resources' => collect(PWHelperService::resources())
-                            ->mapWithKeys(fn ($resource) => [$resource => $transaction->{$resource}])
-                            ->all(),
-                    ],
-                ],
-                message: 'Withdrawal refunded.'
-            );
-        }
-
-        return back()->with([
-            'alert-message' => 'Refund successful.',
-            'alert-type' => 'success',
-        ]);
     }
 
     /**
@@ -434,168 +226,9 @@ class AccountController extends Controller
     {
         $this->authorize('manage-accounts');
 
-        $this->selfApprovalGuard->ensureNotSelf(
-            requestNationId: $transaction->nation_id,
-            context: 'unstick and refund a withdrawal'
+        return back()->with(
+            $this->withdrawals->unstuckRefund($transaction, auth()->id(), RequestFacade::ip())->toAlert()
         );
-
-        if (! $transaction->isNationWithdrawal()) {
-            abort(403, 'This transaction cannot be unstuck/refunded.');
-        }
-
-        if ($transaction->sent_at) {
-            abort(403, 'A sent transaction cannot be unstuck/refunded.');
-        }
-
-        if ($transaction->requiresBankReconciliation()) {
-            return back()->with([
-                'alert-message' => 'This withdrawal may already have been sent. It cannot be unstuck or refunded without reconciliation evidence.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($transaction->bank_processing_at) {
-            return back()->with([
-                'alert-message' => 'This withdrawal is currently processing and cannot be unstuck/refunded automatically.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($transaction->isRefunded()) {
-            return back()->with([
-                'alert-message' => 'This transaction has already been refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        $adjustment = [];
-        foreach (PWHelperService::resources() as $resource) {
-            $adjustment[$resource] = $transaction->$resource;
-        }
-
-        $adjustment['note'] = "Unstuck refund for Transaction #{$transaction->id}";
-
-        $result = DB::transaction(function () use ($transaction, $adjustment) {
-            $lockedTransaction = Transaction::query()
-                ->lockForUpdate()
-                ->find($transaction->id);
-
-            if (! $lockedTransaction) {
-                return 'missing';
-            }
-
-            if ($lockedTransaction->denied_at) {
-                return 'denied';
-            }
-
-            if ($lockedTransaction->requiresBankReconciliation()) {
-                return 'reconciliation';
-            }
-
-            if ($lockedTransaction->isRefunded()) {
-                return 'refunded';
-            }
-
-            if ($lockedTransaction->sent_at) {
-                return 'sent';
-            }
-
-            if ($lockedTransaction->bank_record_id) {
-                return 'sent';
-            }
-
-            if ($lockedTransaction->bank_processing_at) {
-                return 'processing';
-            }
-
-            $fromAccount = $lockedTransaction->fromAccount;
-            if (! $fromAccount) {
-                return 'account-missing';
-            }
-
-            $lockedTransaction->is_pending = false;
-            $lockedTransaction->refunded_at = now();
-            $lockedTransaction->bank_processing_at = null;
-            $lockedTransaction->save();
-
-            AccountService::adjustAccountBalance(
-                $fromAccount,
-                $adjustment,
-                auth()->id(),
-                RequestFacade::ip()
-            );
-
-            return 'ok';
-        });
-
-        if ($result === 'refunded') {
-            return back()->with([
-                'alert-message' => 'This transaction has already been refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'account-missing') {
-            return back()->with([
-                'alert-message' => 'Original sender account not found.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'denied') {
-            return back()->with([
-                'alert-message' => 'Denied withdrawals cannot be refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'sent') {
-            return back()->with([
-                'alert-message' => 'Sent withdrawals cannot be unstuck/refunded.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'reconciliation') {
-            return back()->with([
-                'alert-message' => 'This withdrawal may already have been sent. It cannot be unstuck or refunded without reconciliation evidence.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'processing') {
-            return back()->with([
-                'alert-message' => 'This withdrawal is currently processing and cannot be unstuck/refunded automatically.',
-                'alert-type' => 'error',
-            ]);
-        }
-
-        if ($result === 'ok') {
-            $this->auditLogger->recordAfterCommit(
-                category: 'finance',
-                action: 'withdrawal_unstuck_refunded',
-                outcome: 'success',
-                severity: 'info',
-                subject: $transaction,
-                context: [
-                    'related' => [
-                        ['type' => 'Account', 'id' => (string) $transaction->from_account_id, 'role' => 'from_account'],
-                    ],
-                    'data' => [
-                        'nation_id' => $transaction->nation_id,
-                        'resources' => collect(PWHelperService::resources())
-                            ->mapWithKeys(fn ($resource) => [$resource => $transaction->{$resource}])
-                            ->all(),
-                    ],
-                ],
-                message: 'Stuck withdrawal refunded and marked resolved.'
-            );
-        }
-
-        return back()->with([
-            'alert-message' => 'Transaction unstuck and refunded successfully.',
-            'alert-type' => 'success',
-        ]);
     }
 
     /**
@@ -608,56 +241,11 @@ class AccountController extends Controller
     {
         $this->authorize('manage-accounts');
 
-        $request->validate([
-            'money' => 'nullable|numeric',
-            'coal' => 'nullable|numeric',
-            'oil' => 'nullable|numeric',
-            'uranium' => 'nullable|numeric',
-            'lead' => 'nullable|numeric',
-            'iron' => 'nullable|numeric',
-            'bauxite' => 'nullable|numeric',
-            'gasoline' => 'nullable|numeric',
-            'munitions' => 'nullable|numeric',
-            'steel' => 'nullable|numeric',
-            'aluminum' => 'nullable|numeric',
-            'food' => 'nullable|numeric',
-            'note' => 'required|string|max:255|required',
-        ]);
+        $request->validate(StaffAccountService::adjustmentRules());
 
         $account = AccountService::getAccountById($request->input('accountId'));
 
-        $this->selfApprovalGuard->ensureNotSelf(
-            requestNationId: $account->nation_id,
-            requestUserId: $account->user_id,
-            context: 'edit your own account'
-        );
-
-        $data = [];
-
-        foreach (PWHelperService::resources() as $resource) {
-            $data[$resource] = $request->input($resource);
-        }
-
-        $data['note'] = $request->input('note');
-
-        AccountService::adjustAccountBalance($account, $data, Auth::id(), $request->ip());
-
-        $this->auditLogger->recordAfterCommit(
-            category: 'finance',
-            action: 'account_adjusted',
-            outcome: 'success',
-            severity: 'warning',
-            subject: $account,
-            context: [
-                'related' => [
-                    ['type' => 'Nation', 'id' => (string) $account->nation_id, 'role' => 'owner'],
-                ],
-                'data' => [
-                    'adjustment' => $data,
-                ],
-            ],
-            message: 'Account balance adjusted.'
-        );
+        $this->accounts->adjustBalance($account, $request->all(), Auth::id(), $request->ip());
 
         return redirect()
             ->back()
@@ -718,28 +306,9 @@ class AccountController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function createDirectDepositBracket(Request $request)
+    public function createDirectDepositBracket(StoreDirectDepositBracketRequest $request, DirectDepositBracketService $brackets)
     {
-        $this->authorize('manage-dd');
-
-        $request->validate([
-            'city_number' => 'required|integer|min:0|unique:direct_deposit_tax_brackets,city_number',
-        ]);
-
-        $defaults = array_fill_keys(PWHelperService::resources(), 10);
-        $defaults['city_number'] = $request->input('city_number');
-
-        $bracket = DirectDepositTaxBracket::create($defaults);
-
-        $this->auditLogger->success(
-            category: 'finance',
-            action: 'direct_deposit_bracket_created',
-            subject: $bracket,
-            context: [
-                'data' => $defaults,
-            ],
-            message: 'Direct deposit tax bracket created.'
-        );
+        $brackets->create($request->input('city_number'));
 
         return redirect()->route('admin.accounts.dashboard')->with([
             'alert-message' => 'Tax bracket created with default 10% rates.',
@@ -752,42 +321,16 @@ class AccountController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function updateDirectDepositBrackets(UpdateDirectDepositBracketsRequest $request)
+    public function updateDirectDepositBrackets(UpdateDirectDepositBracketsRequest $request, DirectDepositBracketService $brackets)
     {
         $this->authorize('manage-dd');
 
-        $validated = $request->validated();
-
-        $rates = collect(DirectDepositTaxBracket::rateFields())
-            ->mapWithKeys(function ($resource) use ($validated) {
-                $value = $validated['rates'][$resource] ?? null;
-
-                return $value !== null && $value !== ''
-                    ? [$resource => DirectDepositTaxBracket::normalizeTaxRate((float) $value)]
-                    : [];
-            })->toArray();
-
-        if (empty($rates)) {
+        if ($brackets->updateRates($request->validated()) === []) {
             return redirect()->route('admin.accounts.dashboard')->with([
                 'alert-message' => 'No rates provided to update.',
                 'alert-type' => 'warning',
             ]);
         }
-
-        DirectDepositTaxBracket::whereIn('id', $validated['selected'])
-            ->update($rates);
-
-        $this->auditLogger->success(
-            category: 'finance',
-            action: 'direct_deposit_brackets_updated',
-            context: [
-                'data' => [
-                    'selected' => $validated['selected'],
-                    'rates' => $rates,
-                ],
-            ],
-            message: 'Direct deposit tax brackets updated.'
-        );
 
         return redirect()->route('admin.accounts.dashboard')->with([
             'alert-message' => 'Selected brackets updated successfully.',
@@ -800,32 +343,9 @@ class AccountController extends Controller
      *
      * @throws AuthorizationException
      */
-    public function deleteDirectDepositBrackets(Request $request)
+    public function deleteDirectDepositBrackets(DeleteDirectDepositBracketsRequest $request, DirectDepositBracketService $brackets)
     {
-        $this->authorize('manage-dd');
-
-        $request->validate([
-            'selected' => 'required|array',
-            'selected.*' => 'exists:direct_deposit_tax_brackets,id',
-        ]);
-
-        $deleted = DirectDepositTaxBracket::whereIn('id', $request->input('selected'))
-            ->where('city_number', '!=', 0)
-            ->delete();
-
-        if ($deleted > 0) {
-            $this->auditLogger->success(
-                category: 'finance',
-                action: 'direct_deposit_brackets_deleted',
-                context: [
-                    'data' => [
-                        'selected' => $request->input('selected'),
-                        'deleted' => $deleted,
-                    ],
-                ],
-                message: 'Direct deposit tax brackets deleted.'
-            );
-        }
+        $deleted = $brackets->delete($request->input('selected'));
 
         return redirect()->route('admin.accounts.dashboard')->with([
             'alert-message' => "$deleted bracket(s) deleted successfully.",

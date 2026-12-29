@@ -1,11 +1,18 @@
 <?php
 
+use App\Exceptions\UserErrorException;
+use App\Http\Middleware\Api\EnsureAnyPermission;
+use App\Http\Middleware\Api\EnsureApiIdempotency;
+use App\Http\Middleware\Api\EnsureApiScope;
+use App\Http\Middleware\Api\EnsureDangerousApiEnabled;
+use App\Http\Middleware\Api\EnsureFirstPartySession;
 use App\Http\Middleware\ApplySeoRobotsHeaders;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforceTrustedHost;
 use App\Http\Middleware\PreventDisabledUsers;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\UpdateLastActive;
+use App\Support\Api\ApiError;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -43,6 +50,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/internal/v1/health',
         ]);
         $middleware->statefulApi();
+        $middleware->alias([
+            'api.scope' => EnsureApiScope::class,
+            'api.permission' => EnsureAnyPermission::class,
+            'api.dangerous' => EnsureDangerousApiEnabled::class,
+            'api.idempotent' => EnsureApiIdempotency::class,
+            'api.session-only' => EnsureFirstPartySession::class,
+        ]);
         $middleware->prependToGroup('web', [
             AssignRequestId::class,
         ]);
@@ -76,6 +90,18 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return response()->view('errors.500', [], 500);
+        });
+
+        $exceptions->shouldRenderJsonWhen(
+            static fn (Request $request): bool => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        $exceptions->render(function (UserErrorException $exception, Request $request) {
+            if (! $request->is('api/v1/*') || $request->is('api/v1/discord/*')) {
+                return null;
+            }
+
+            return ApiError::response($exception->getMessage(), 'request_rejected', 422);
         });
 
         $isDiscordActorApi = static fn (Request $request): bool => $request->is('api/v1/discord/me/*')

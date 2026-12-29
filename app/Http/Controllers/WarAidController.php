@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreWarAidRequest;
 use App\Models\War;
 use App\Models\WarAidRequest;
-use App\Services\PWHelperService;
 use App\Services\SettingService;
 use App\Services\WarAidService;
 use Illuminate\Contracts\View\Factory;
@@ -54,13 +54,7 @@ class WarAidController extends Controller
             ]);
         }
 
-        $data = $request->validate([
-            'account_id' => ['required', 'exists:accounts,id'],
-            'note' => ['required', 'string', 'max:255'],
-            ...collect(PWHelperService::resources())
-                ->mapWithKeys(fn ($r) => [$r => ['nullable', 'integer', 'min:0']])
-                ->toArray(),
-        ]);
+        $data = $request->validate(StoreWarAidRequest::fieldRules());
 
         $warAidService->submitAidRequest(Auth::user()->nation, $data);
 

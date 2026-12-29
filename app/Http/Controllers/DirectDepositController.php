@@ -3,32 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\UserErrorException;
+use App\Http\Requests\EnrollDirectDepositRequest;
 use App\Http\Requests\UpdateMMRAssistantPreferencesRequest;
 use App\Models\Account;
-use App\Models\MMRConfig;
 use App\Services\DirectDepositService;
-use App\Services\InactivityModeService;
-use App\Services\PWHelperService;
+use App\Services\MemberProgramService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Exists;
 
 class DirectDepositController extends Controller
 {
-    public function __construct(public readonly DirectDepositService $directDepositService) {}
+    public function __construct(
+        public readonly DirectDepositService $directDepositService,
+        private readonly MemberProgramService $memberProgramService,
+    ) {}
 
-    public function enroll(Request $request): RedirectResponse
+    public function enroll(EnrollDirectDepositRequest $request): RedirectResponse
     {
         $nation = Auth::user()->nation;
-
-        $request->validate([
-            'account_id' => [
-                'required',
-                $this->activeOwnedAccountRule($nation->id),
-            ],
-        ]);
 
         $account = Account::query()->findOrFail($request->integer('account_id'));
 
@@ -51,11 +43,7 @@ class DirectDepositController extends Controller
     {
         $nation = Auth::user()->nation;
 
-        $queued = $this->directDepositService->disenroll($nation);
-
-        if ($queued) {
-            app(InactivityModeService::class)->recordDirectDepositOptOut($nation);
-        }
+        $queued = $this->memberProgramService->disenrollFromDirectDeposit($nation);
 
         return back()->with([
             'alert-message' => $queued
@@ -67,47 +55,11 @@ class DirectDepositController extends Controller
 
     public function updateMMRA(UpdateMMRAssistantPreferencesRequest $request): RedirectResponse
     {
-        $nation = Auth::user()->nation;
-        $nationId = $nation->id;
-        $data = $request->validated();
-
-        $previous = MMRConfig::where('nation_id', $nationId)->first();
-        $enabled = array_key_exists('enabled', $data)
-            ? (bool) $data['enabled']
-            : ($previous?->enabled ?? false);
-        $autoCoverResourceDeficits = array_key_exists('auto_cover_resource_deficits', $data)
-            ? (bool) $data['auto_cover_resource_deficits']
-            : ($previous?->auto_cover_resource_deficits ?? false);
-
-        $resourcePercentages = collect(PWHelperService::resources(false))
-            ->mapWithKeys(function (string $resource) use ($data): array {
-                $field = "{$resource}_pct";
-
-                return [$field => (float) $data[$field]];
-            })
-            ->all();
-
-        MMRConfig::updateOrCreate(
-            ['nation_id' => $nationId],
-            [
-                'enabled' => $enabled,
-                'auto_cover_resource_deficits' => $autoCoverResourceDeficits,
-                'account_id' => $data['account_id'],
-                ...$resourcePercentages,
-            ]
-        );
+        $this->memberProgramService->updateMmrAssistantPreferences(Auth::user()->nation, $request->validated());
 
         return back()->with([
             'alert-message' => 'MMR Assistant preferences saved.',
             'alert-type' => 'success',
         ]);
-    }
-
-    private function activeOwnedAccountRule(int $nationId): Exists
-    {
-        return Rule::exists('accounts', 'id')
-            ->where('nation_id', $nationId)
-            ->where('frozen', 0)
-            ->whereNull('deleted_at');
     }
 }

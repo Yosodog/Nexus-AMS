@@ -7,7 +7,6 @@ use App\Http\Requests\Admin\Payroll\StorePayrollGradeRequest;
 use App\Http\Requests\Admin\Payroll\StorePayrollMemberRequest;
 use App\Http\Requests\Admin\Payroll\UpdatePayrollGradeRequest;
 use App\Http\Requests\Admin\Payroll\UpdatePayrollMemberRequest;
-use App\Models\Alliance;
 use App\Models\PayrollGrade;
 use App\Models\PayrollMember;
 use App\Services\PayrollService;
@@ -23,50 +22,7 @@ class PayrollController extends Controller
     {
         Gate::authorize('view_payroll');
 
-        $grades = PayrollGrade::query()
-            ->orderBy('name')
-            ->get();
-
-        $dailyAmounts = $grades->mapWithKeys(
-            fn (PayrollGrade $grade) => [$grade->id => $this->payrollService->calculateDailyAmount((string) $grade->weekly_amount)]
-        );
-
-        $members = PayrollMember::query()
-            ->with(['grade', 'nation', 'nation.alliance'])
-            ->orderByDesc('is_active')
-            ->orderBy('nation_id')
-            ->get();
-
-        $allianceIds = $members
-            ->pluck('nation.alliance_id')
-            ->filter()
-            ->unique()
-            ->values();
-
-        $allianceNames = Alliance::query()
-            ->whereIn('id', $allianceIds)
-            ->pluck('name', 'id');
-
-        $weeklyTotal = '0.00';
-        $dailyTotal = '0.00';
-
-        foreach ($members as $member) {
-            if (! $member->is_active || ! $member->grade?->is_enabled) {
-                continue;
-            }
-
-            $weeklyTotal = bcadd($weeklyTotal, (string) $member->grade->weekly_amount, 2);
-            $dailyTotal = bcadd($dailyTotal, $dailyAmounts[$member->payroll_grade_id] ?? '0.00', 2);
-        }
-
-        return view('admin.payroll.index', [
-            'grades' => $grades,
-            'members' => $members,
-            'dailyAmounts' => $dailyAmounts,
-            'weeklyTotal' => $weeklyTotal,
-            'dailyTotal' => $dailyTotal,
-            'allianceNames' => $allianceNames,
-        ]);
+        return view('admin.payroll.index', $this->payrollService->overview());
     }
 
     public function storeGrade(StorePayrollGradeRequest $request): RedirectResponse

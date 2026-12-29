@@ -72,7 +72,7 @@ class RaidingLeaderboardRequest extends FormRequest
 
     private function isRaidLeaderboardRequest(): bool
     {
-        return $this->routeIs('defense.raid-leaderboard')
+        return $this->routeIs('defense.raid-leaderboard', 'api.v1.defense.raid-leaderboard')
             || $this->route('board') === 'raid-performance';
     }
 }

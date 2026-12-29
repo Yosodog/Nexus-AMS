@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Rebuilding;
 
+use App\Http\Requests\Admin\Rebuilding\Concerns\ResolvesRebuildingTierAttributes;
 use App\Models\RebuildingTier;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,6 +10,8 @@ use Illuminate\Validation\Validator;
 
 class UpdateRebuildingTierRequest extends FormRequest
 {
+    use ResolvesRebuildingTierAttributes;
+
     /**
      * Determine if the user is authorized to make this request.
      */

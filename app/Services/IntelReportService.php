@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\IntelReport;
 use App\Models\Nation;
+use Illuminate\Database\Eloquent\Builder;
 
 class IntelReportService
 {
@@ -43,6 +44,26 @@ class IntelReportService
         }
 
         return $report;
+    }
+
+    /**
+     * Shared intel reports, newest first. Pass a nation to keep only the reports about it,
+     * matched by nation ID or by the nation name the report was filed under.
+     *
+     * @return Builder<IntelReport>
+     */
+    public function reportsQuery(?Nation $nation = null): Builder
+    {
+        $query = IntelReport::with(['nation', 'user'])->latest();
+
+        if ($nation) {
+            $query->where(function ($builder) use ($nation) {
+                $builder->where('nation_id', $nation->id)
+                    ->orWhere('nation_name', $nation->nation_name);
+            });
+        }
+
+        return $query;
     }
 
     protected function fingerprint(string $nationName, string $rawText): string

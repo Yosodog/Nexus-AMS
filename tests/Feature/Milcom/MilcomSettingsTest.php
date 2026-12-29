@@ -29,7 +29,7 @@ class MilcomSettingsTest extends TestCase
 
     public function test_v2_settings_endpoint_persists_war_alert_configuration(): void
     {
-        $this->authenticateMilcomManager();
+        $this->actingAs($this->createMilcomManager(), 'web');
 
         $this->postJson('/api/v1/milcom/settings', $this->settingsPayload([
             'war_alert_channel_id' => '223456789012345678',
@@ -46,7 +46,7 @@ class MilcomSettingsTest extends TestCase
     public function test_v2_settings_reject_an_invalid_war_alert_channel_id(): void
     {
         SettingService::setDiscordWarAlertChannelId('323456789012345678');
-        $this->authenticateMilcomManager();
+        $this->actingAs($this->createMilcomManager(), 'web');
 
         $this->postJson('/api/v1/milcom/settings', $this->settingsPayload([
             'war_alert_channel_id' => 'not-a-channel',
@@ -62,7 +62,7 @@ class MilcomSettingsTest extends TestCase
     {
         SettingService::setDiscordWarAlertChannelId('423456789012345678');
         SettingService::setDiscordWarAlertEnabled(true);
-        $this->authenticateMilcomManager();
+        $this->actingAs($this->createMilcomManager(), 'web');
 
         $this->postJson('/api/v1/milcom/settings', $this->settingsPayload())
             ->assertOk()

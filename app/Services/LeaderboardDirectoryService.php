@@ -222,6 +222,18 @@ class LeaderboardDirectoryService
     }
 
     /**
+     * The date window the raid performance board uses for the given filters.
+     *
+     * @return array{from: string, to: string}
+     */
+    public function raidWindow(?string $from = null, ?string $to = null): array
+    {
+        [$fromDate, $toDate] = $this->resolveRaidDateRange($from, $to);
+
+        return ['from' => $fromDate->toDateString(), 'to' => $toDate->toDateString()];
+    }
+
+    /**
      * @return array{0: Carbon, 1: Carbon}
      */
     private function resolveRaidDateRange(?string $from, ?string $to): array

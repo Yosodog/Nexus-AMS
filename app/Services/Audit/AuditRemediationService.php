@@ -93,6 +93,23 @@ class AuditRemediationService
         });
     }
 
+    /**
+     * Apply a staff remediation update from validated request input.
+     *
+     * @param  array{due_at?: string|null, waived_until?: string|null, remediation_note?: string|null, clear_waiver?: mixed}  $validated
+     */
+    public function updateByAdminFromInput(User $actor, AuditResult $result, array $validated): AuditResult
+    {
+        return $this->updateByAdmin(
+            $actor,
+            $result,
+            isset($validated['due_at']) ? Carbon::parse($validated['due_at']) : null,
+            isset($validated['waived_until']) ? Carbon::parse($validated['waived_until']) : null,
+            $validated['remediation_note'] ?? null,
+            (bool) ($validated['clear_waiver'] ?? false),
+        );
+    }
+
     /** @param array<string, mixed> $metadata */
     public function recordEvent(AuditResult $result, string $eventType, ?User $actor = null, array $metadata = []): ?AuditResultEvent
     {

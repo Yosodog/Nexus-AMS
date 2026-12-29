@@ -8,7 +8,7 @@ use App\Models\Transaction;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Rules\UniqueCanonicalUsername;
-use App\Services\AllianceMembershipService;
+use App\Services\Admin\UserDirectoryService;
 use App\Services\AuditLogger;
 use App\Services\DiscordAccountService;
 use App\Services\RoleDelegationService;
@@ -29,6 +29,7 @@ class UserController extends Controller
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly RoleDelegationService $roleDelegationService,
+        private readonly UserDirectoryService $userDirectory,
     ) {}
 
     /**
@@ -38,101 +39,16 @@ class UserController extends Controller
     {
         $this->authorize('view-users');
 
+        /** @var User $actor */
         $actor = $request->user();
-        $canViewEmails = $actor->can('edit-users');
-        $canViewRoles = $actor->can('view-roles');
+        $canViewEmails = $this->userDirectory->canViewEmails($actor);
+        $canViewRoles = $this->userDirectory->canViewRoles($actor);
 
-        $statsQuery = User::query();
+        $stats = $this->userDirectory->stats();
+        $filters = $this->userDirectory->filtersFrom($request);
 
-        $stats = [
-            'total_users' => (clone $statsQuery)->count(),
-            'admins' => (clone $statsQuery)->where('is_admin', true)->count(),
-            'active_today' => (clone $statsQuery)->whereNotNull('last_active_at')->where('last_active_at', '>=', now()->subDay())->count(),
-        ];
-
-        $search = trim((string) $request->query('search', ''));
-        $status = $request->query('status', 'enabled');
-        $verification = $request->query('verification', 'any');
-
-        $status = in_array($status, ['enabled', 'disabled', 'all'], true) ? $status : 'enabled';
-        $verification = in_array($verification, ['any', 'verified', 'unverified'], true) ? $verification : 'any';
-
-        $filters = [
-            'search' => $search,
-            'status' => $status,
-            'is_admin' => $request->boolean('is_admin'),
-            'alliance_member' => $request->boolean('alliance_member'),
-            'verification' => $verification,
-        ];
-
-        $userColumns = [
-            'id',
-            'name',
-            'nation_id',
-            'is_admin',
-            'disabled',
-            'verified_at',
-            'last_active_at',
-        ];
-
-        if ($canViewEmails) {
-            $userColumns[] = 'email';
-        }
-
-        $usersQuery = User::query()
-            ->select($userColumns)
-            ->without('roles')
-            ->with('nation')
-            ->when($canViewRoles, fn ($query) => $query->with('roles'))
-            ->latest('last_active_at');
-
-        if ($filters['search'] !== '') {
-            $usersQuery->where(function ($query) use ($canViewEmails, $filters) {
-                $searchTerm = '%'.$filters['search'].'%';
-
-                $query->where('name', 'like', $searchTerm);
-
-                if ($canViewEmails) {
-                    $query->orWhere('email', 'like', $searchTerm);
-                }
-
-                $query->orWhereHas('nation', fn ($nationQuery) => $nationQuery->where('discord', 'like', $searchTerm));
-
-                if (is_numeric($filters['search'])) {
-                    $query->orWhere('nation_id', (int) $filters['search']);
-                }
-            });
-        }
-
-        if ($filters['status'] === 'enabled') {
-            $usersQuery->where('disabled', false);
-        } elseif ($filters['status'] === 'disabled') {
-            $usersQuery->where('disabled', true);
-        }
-
-        if ($filters['is_admin']) {
-            $usersQuery->where('is_admin', true);
-        }
-
-        if ($filters['alliance_member']) {
-            /** @var AllianceMembershipService $membershipService */
-            $membershipService = app(AllianceMembershipService::class);
-            $allianceIds = $membershipService->getAllianceIds();
-
-            if ($allianceIds->isEmpty()) {
-                $usersQuery->whereRaw('0 = 1');
-            } else {
-                $usersQuery->whereHas('nation', fn ($nationQuery) => $nationQuery->whereIn('alliance_id', $allianceIds));
-            }
-        }
-
-        if ($filters['verification'] === 'verified') {
-            $usersQuery->whereNotNull('verified_at');
-        } elseif ($filters['verification'] === 'unverified') {
-            $usersQuery->whereNull('verified_at');
-        }
-
-        $users = $usersQuery
+        $users = $this->userDirectory
+            ->directoryQuery($actor, $filters)
             ->paginate(25)
             ->withQueryString();
 

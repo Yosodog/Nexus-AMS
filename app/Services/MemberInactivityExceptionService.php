@@ -9,12 +9,26 @@ use App\Models\Nation;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class MemberInactivityExceptionService
 {
     public function __construct(private readonly AuditLogger $auditLogger) {}
+
+    /**
+     * Every exception recorded for a nation, newest window first, with the staff who handled it.
+     *
+     * @return Collection<int, MemberInactivityException>
+     */
+    public function historyFor(Nation $nation): Collection
+    {
+        return $nation->memberInactivityExceptions()
+            ->with(['approver:id,name', 'lastReviewer:id,name', 'revokedBy:id,name'])
+            ->orderByDesc('starts_at')
+            ->get();
+    }
 
     /**
      * @param  array<string, mixed>  $data

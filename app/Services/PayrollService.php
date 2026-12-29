@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\Account;
+use App\Models\Alliance;
 use App\Models\PayrollGrade;
 use App\Models\PayrollMember;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -333,6 +335,66 @@ class PayrollService
             ],
             message: 'Payroll member removed.'
         );
+    }
+
+    /**
+     * Everything the payroll page lists: grades, members and what payroll costs per day and week.
+     *
+     * @return array{
+     *     grades: \Illuminate\Database\Eloquent\Collection<int, PayrollGrade>,
+     *     members: \Illuminate\Database\Eloquent\Collection<int, PayrollMember>,
+     *     dailyAmounts: Collection<int, string>,
+     *     weeklyTotal: string,
+     *     dailyTotal: string,
+     *     allianceNames: Collection<int, string>
+     * }
+     */
+    public function overview(): array
+    {
+        $grades = PayrollGrade::query()
+            ->orderBy('name')
+            ->get();
+
+        $dailyAmounts = $grades->mapWithKeys(
+            fn (PayrollGrade $grade) => [$grade->id => $this->calculateDailyAmount((string) $grade->weekly_amount)]
+        );
+
+        $members = PayrollMember::query()
+            ->with(['grade', 'nation', 'nation.alliance'])
+            ->orderByDesc('is_active')
+            ->orderBy('nation_id')
+            ->get();
+
+        $allianceIds = $members
+            ->pluck('nation.alliance_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $allianceNames = Alliance::query()
+            ->whereIn('id', $allianceIds)
+            ->pluck('name', 'id');
+
+        $weeklyTotal = '0.00';
+        $dailyTotal = '0.00';
+
+        foreach ($members as $member) {
+            if (! $member->is_active || ! $member->grade?->is_enabled) {
+                continue;
+            }
+
+            $weeklyTotal = bcadd($weeklyTotal, (string) $member->grade->weekly_amount, 2);
+            $dailyTotal = bcadd($dailyTotal, $dailyAmounts[$member->payroll_grade_id] ?? '0.00', 2);
+        }
+
+        return [
+            'grades' => $grades,
+            'members' => $members,
+            'dailyAmounts' => $dailyAmounts,
+            'weeklyTotal' => $weeklyTotal,
+            'dailyTotal' => $dailyTotal,
+            'allianceNames' => $allianceNames,
+        ];
     }
 
     /**

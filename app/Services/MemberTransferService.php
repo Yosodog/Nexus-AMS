@@ -5,8 +5,11 @@ namespace App\Services;
 use App\Exceptions\UserErrorException;
 use App\Models\Account;
 use App\Models\MemberTransfer;
+use App\Models\Nation;
 use App\Models\User;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class MemberTransferService
@@ -266,6 +269,71 @@ class MemberTransferService
 
             return $lockedTransfer;
         });
+    }
+
+    /**
+     * Alliance members a transfer can be sent to, with the accounts that can receive it.
+     *
+     * @return Collection<int, array{nation_id: int, nation_name: string, leader_name: string, accounts: Collection<int, array{id: int, name: string}>}>
+     */
+    public function searchRecipients(string $query, int $limit = 10): Collection
+    {
+        $allianceIds = $this->membershipService->getAllianceIds();
+
+        return Nation::query()
+            ->whereIn('alliance_id', $allianceIds)
+            ->where(function ($builder) use ($query) {
+                $builder->where('nation_name', 'like', "%{$query}%")
+                    ->orWhere('leader_name', 'like', "%{$query}%")
+                    ->orWhere('id', $query);
+            })
+            ->with(['accounts' => function ($builder) {
+                $builder->where('frozen', false)
+                    ->orderBy('name');
+            }])
+            ->orderBy('nation_name')
+            ->limit($limit)
+            ->get()
+            ->map(function (Nation $nation) {
+                return [
+                    'nation_id' => $nation->id,
+                    'nation_name' => $nation->nation_name,
+                    'leader_name' => $nation->leader_name,
+                    'accounts' => $nation->accounts->map(fn ($account) => [
+                        'id' => $account->id,
+                        'name' => $account->name,
+                    ])->values(),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Transfers a nation sent or was sent, newest first.
+     *
+     * @param  'incoming'|'outgoing'|null  $direction
+     * @return Builder<MemberTransfer>
+     */
+    public function queryForNation(int $nationId, ?string $direction = null, ?string $status = null): Builder
+    {
+        return MemberTransfer::query()
+            ->when($direction === 'incoming', fn (Builder $query) => $query->where('to_nation_id', $nationId))
+            ->when($direction === 'outgoing', fn (Builder $query) => $query->where('from_nation_id', $nationId))
+            ->when($direction === null, fn (Builder $query) => $query->where(
+                fn (Builder $either) => $either->where('to_nation_id', $nationId)->orWhere('from_nation_id', $nationId)
+            ))
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->with(['fromAccount', 'toAccount', 'fromNation', 'toNation'])
+            ->latest('created_at')
+            ->latest('id');
+    }
+
+    /**
+     * True when the nation sent the transfer or is its recipient.
+     */
+    public function involvesNation(MemberTransfer $transfer, int $nationId): bool
+    {
+        return (int) $transfer->from_nation_id === $nationId || (int) $transfer->to_nation_id === $nationId;
     }
 
     /**
