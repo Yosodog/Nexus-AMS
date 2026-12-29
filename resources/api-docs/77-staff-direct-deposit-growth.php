@@ -54,6 +54,8 @@ $distribution = [
     'created_at' => '2026-12-17T00:10:04+00:00',
 ];
 
+$dangerousRefusal = 'Dangerous endpoints are turned off for this site (`code` is `dangerous_endpoints_disabled`) or the token lacks the payouts scope (`scope_missing`).';
+
 $nationPath = ['nation' => ['type' => 'integer', 'description' => 'Nation ID.', 'example' => 123456]];
 
 return [
@@ -61,7 +63,7 @@ return [
     'title' => 'Direct deposit and growth circles',
     'audience' => 'staff',
     'order' => 77,
-    'summary' => 'See who is enrolled in direct deposit and growth circles, manage the direct deposit tax brackets and step in on a growth circle enrollment.',
+    'summary' => 'See who is enrolled in direct deposit and growth circles, manage the direct deposit tax brackets and step in on a growth circle enrollment. Bracket changes decide how much of their income members are paid, so they are dangerous endpoints.',
     'endpoints' => [
         'api.v1.staff.direct-deposit.show' => [
             'summary' => 'Get direct deposit brackets and enrollments',
@@ -82,7 +84,7 @@ return [
                 'city_number' => ['type' => 'integer', 'required' => true, 'description' => 'City count the bracket applies to (0 or higher). Only one bracket may exist per city number.', 'example' => 20],
             ],
             'response' => ['data' => [...$bracket, 'rates' => array_fill_keys(array_keys($rates), 10)]],
-            'errors' => ['422' => 'The city number is missing, negative or already has a bracket.'],
+            'errors' => ['403' => $dangerousRefusal, '422' => 'The city number is missing, negative or already has a bracket.'],
         ],
         'api.v1.staff.direct-deposit.brackets.update' => [
             'summary' => 'Set rates on direct deposit brackets',
@@ -92,7 +94,7 @@ return [
                 'rates' => ['type' => 'object', 'required' => true, 'description' => 'New rates keyed by resource (`money`, `coal`, `oil`, `uranium`, `iron`, `bauxite`, `lead`, `gasoline`, `munitions`, `steel`, `aluminum`, `food`), each from 0 to 100 with at most two decimals. At least one rate is needed.', 'example' => ['money' => 25, 'food' => 0]],
             ],
             'response' => ['data' => ['brackets' => [$fallbackBracket, $bracket]], 'meta' => ['updated_rates' => ['money' => 25, 'food' => 0]]],
-            'errors' => ['422' => 'A bracket ID does not exist, a rate is outside 0 to 100 or names an unknown resource, or no rate was given.'],
+            'errors' => ['403' => $dangerousRefusal, '422' => 'A bracket ID does not exist, a rate is outside 0 to 100 or names an unknown resource, or no rate was given.'],
             'notes' => [
                 'The response lists every bracket after the change, not only the selected ones.',
                 'New rates apply to tax income processed from now on.',
@@ -105,7 +107,7 @@ return [
                 'selected' => ['type' => 'array', 'required' => true, 'description' => 'IDs of the brackets to delete.', 'example' => [6]],
             ],
             'response' => ['data' => ['brackets' => [$fallbackBracket]], 'meta' => ['deleted' => 1]],
-            'errors' => ['422' => 'No IDs were sent, or one of them does not exist.'],
+            'errors' => ['403' => $dangerousRefusal, '422' => 'No IDs were sent, or one of them does not exist.'],
             'notes' => [
                 'The fallback bracket (city number 0) is never deleted. If you select it, it is skipped without an error; check `meta.deleted` for how many were really removed.',
                 'Send the IDs as a JSON body on the DELETE request.',

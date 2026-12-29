@@ -157,7 +157,7 @@ return [
             'audience' => 'staff',
             'dangerous' => true,
             'label' => 'Payouts and balance changes (dangerous)',
-            'description' => 'Needed on top of the area\'s write scope for anything that pays out or changes what is owed: approving withdrawals, grants, city grants, loans, war aid and rebuilding, manual disbursements, balance adjustments, refunds, offshore moves, loan edits and payroll changes. Only works while an administrator has enabled dangerous API endpoints.',
+            'description' => 'Needed on top of the area\'s write scope for anything that pays out or changes what is owed: approving withdrawals, grants, city grants, loans, war aid and rebuilding, manual disbursements, balance adjustments, refunds, offshore moves, loan edits, payroll changes, direct deposit tax rates and alliance market prices. Only works while an administrator has enabled dangerous API endpoints.',
         ],
         'staff-programs:read' => [
             'audience' => 'staff',
@@ -167,7 +167,7 @@ return [
         'staff-programs:write' => [
             'audience' => 'staff',
             'label' => 'Aid programs (write)',
-            'description' => 'Deny grant and loan requests and manage grants, city grants, direct deposit brackets, growth circles, MMR tiers and the market. Approving a request also needs the payouts scope.',
+            'description' => 'Deny grant and loan requests and manage grants, city grants, direct deposit brackets, growth circles, MMR tiers and the market. Approving a request, changing direct deposit brackets and changing the market also need the payouts scope.',
         ],
         'staff-military:read' => [
             'audience' => 'staff',

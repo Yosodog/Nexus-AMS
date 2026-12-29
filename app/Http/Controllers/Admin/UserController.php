@@ -182,6 +182,7 @@ class UserController extends Controller
             if (! empty($validated['password'])) {
                 $user->password = Hash::make($validated['password']);
                 TrustedDevice::query()->where('user_id', $user->id)->delete();
+                $user->tokens()->delete();
             }
 
             if (array_key_exists('roles', $validated)) {

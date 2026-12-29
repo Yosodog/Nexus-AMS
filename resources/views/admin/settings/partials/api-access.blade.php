@@ -54,7 +54,7 @@
                     <span>
                         <span class="block font-semibold">Enable dangerous API endpoints</span>
                         <span class="mt-1 block text-sm text-base-content/70">
-                            Lets staff tokens approve withdrawals, grants, loans, war aid and rebuilding, send manual disbursements, add to or subtract from account balances, refund transactions, move offshore funds, edit loans and change payroll.
+                            Lets staff tokens approve withdrawals, grants, loans, war aid and rebuilding, send manual disbursements, add to or subtract from account balances, refund transactions, move offshore funds, edit loans, and change payroll, direct deposit tax rates and alliance market prices.
                             A leaked token with this access can empty the bank. The token must also carry the
                             <code>{{ config('api.dangerous_scope') }}</code> scope, and its owner must hold the same role permission the admin page requires.
                         </span>

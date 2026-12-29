@@ -5091,7 +5091,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-dd",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -5111,7 +5113,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-dd",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -5131,7 +5135,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-dd",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -5354,7 +5360,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-market",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {
@@ -5374,7 +5382,9 @@
             "Illuminate\\Routing\\Middleware\\ThrottleRequests:api",
             "App\\Http\\Middleware\\AdminMiddleware",
             "Illuminate\\Auth\\Middleware\\Authorize:manage-market",
-            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write"
+            "App\\Http\\Middleware\\Api\\EnsureApiScope:staff-programs:write",
+            "App\\Http\\Middleware\\Api\\EnsureDangerousApiEnabled",
+            "App\\Http\\Middleware\\Api\\EnsureApiIdempotency:required"
         ]
     },
     {

@@ -92,9 +92,10 @@ class StaffDirectDepositGrowthApiTest extends FeatureTestCase
     public function test_staff_can_create_a_bracket_with_the_default_rates(): void
     {
         $staff = $this->createStaff(['manage-dd']);
+        $this->allowDangerousEndpoints();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson('/api/v1/admin/direct-deposit/brackets', ['city_number' => 15])
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson('/api/v1/admin/direct-deposit/brackets', ['city_number' => 15], $this->idempotencyHeaders())
             ->assertCreated()
             ->assertJsonPath('data.city_number', 15)
             ->assertJsonPath('data.rates.money', 10)
@@ -102,13 +103,13 @@ class StaffDirectDepositGrowthApiTest extends FeatureTestCase
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'direct_deposit_bracket_created', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson('/api/v1/admin/direct-deposit/brackets', ['city_number' => 15])
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson('/api/v1/admin/direct-deposit/brackets', ['city_number' => 15], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['city_number']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->postJson('/api/v1/admin/direct-deposit/brackets', ['city_number' => -1])
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->postJson('/api/v1/admin/direct-deposit/brackets', ['city_number' => -1], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['city_number']);
 
@@ -121,12 +122,13 @@ class StaffDirectDepositGrowthApiTest extends FeatureTestCase
         $second = $this->createBracket(10);
         $untouched = $this->createBracket(15);
         $staff = $this->createStaff(['manage-dd']);
+        $this->allowDangerousEndpoints();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->putJson('/api/v1/admin/direct-deposit/brackets', [
                 'selected' => [$first->id, $second->id],
                 'rates' => ['money' => 25.5, 'food' => 0],
-            ])
+            ], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('meta.updated_rates.money', 25.5)
             ->assertJsonPath('meta.updated_rates.food', 0)
@@ -139,19 +141,19 @@ class StaffDirectDepositGrowthApiTest extends FeatureTestCase
         $this->assertSame('10.00', $untouched->fresh()->money);
         $this->assertDatabaseHas('audit_logs', ['action' => 'direct_deposit_brackets_updated', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->putJson('/api/v1/admin/direct-deposit/brackets', [
                 'selected' => [$first->id, 999999],
                 'rates' => ['money' => 100.01, 'credits' => 5],
-            ])
+            ], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['selected.1', 'rates']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
+        $this->withApiToken($staff, $this->payoutScopes())
             ->putJson('/api/v1/admin/direct-deposit/brackets', [
                 'selected' => [$first->id],
                 'rates' => ['money' => null],
-            ])
+            ], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['rates']);
 
@@ -163,9 +165,10 @@ class StaffDirectDepositGrowthApiTest extends FeatureTestCase
         $fallback = $this->createBracket(0);
         $bracket = $this->createBracket(10);
         $staff = $this->createStaff(['manage-dd']);
+        $this->allowDangerousEndpoints();
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->deleteJson('/api/v1/admin/direct-deposit/brackets', ['selected' => [$fallback->id, $bracket->id]])
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->deleteJson('/api/v1/admin/direct-deposit/brackets', ['selected' => [$fallback->id, $bracket->id]], $this->idempotencyHeaders())
             ->assertOk()
             ->assertJsonPath('meta.deleted', 1)
             ->assertJsonCount(1, 'data.brackets')
@@ -173,13 +176,13 @@ class StaffDirectDepositGrowthApiTest extends FeatureTestCase
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'direct_deposit_brackets_deleted', 'actor_id' => $staff->id]);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->deleteJson('/api/v1/admin/direct-deposit/brackets', ['selected' => [999999]])
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->deleteJson('/api/v1/admin/direct-deposit/brackets', ['selected' => [999999]], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['selected.0']);
 
-        $this->withApiToken($staff, ['staff-programs:write'])
-            ->deleteJson('/api/v1/admin/direct-deposit/brackets')
+        $this->withApiToken($staff, $this->payoutScopes())
+            ->deleteJson('/api/v1/admin/direct-deposit/brackets', [], $this->idempotencyHeaders())
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['selected']);
     }

@@ -22,9 +22,10 @@ use Illuminate\Support\Facades\Route;
 | loan applications and interest, direct deposit and growth circle tax bracket IDs, the MMR
 | assistant, the lottery configuration) stay on the website, as do the bulk city grant and MMR tools.
 |
-| Routes that credit a member's account or change what a member owes (the three approvals,
-| loan corrections and marking a loan paid) are dangerous: they also need the site switch and
-| the staff-finance:payouts scope, and an Idempotency-Key.
+| Routes that credit a member's account, change what a member owes or set what members are paid
+| without a further approval are dangerous: the three approvals, loan corrections, marking a loan
+| paid, direct deposit brackets, and market prices, caps and availability. They also need the site
+| switch, the staff-finance:payouts scope and an Idempotency-Key.
 */
 
 // Grants
@@ -107,7 +108,7 @@ Route::get('/direct-deposit', [DirectDepositController::class, 'show'])
     ->middleware(['api.permission:view-accounts,manage-accounts', 'can:view-dd', 'api.scope:staff-programs:read'])
     ->name('direct-deposit.show');
 
-Route::middleware(['can:manage-dd', 'api.scope:staff-programs:write'])->group(function (): void {
+Route::middleware(['can:manage-dd', 'api.scope:staff-programs:write', 'api.dangerous', 'api.idempotent:required'])->group(function (): void {
     Route::post('/direct-deposit/brackets', [DirectDepositController::class, 'storeBracket'])
         ->name('direct-deposit.brackets.store');
     Route::put('/direct-deposit/brackets', [DirectDepositController::class, 'updateBrackets'])
@@ -150,7 +151,7 @@ Route::get('/market', [MarketController::class, 'index'])
     ->middleware(['can:view-market', 'api.scope:staff-programs:read'])
     ->name('market.show');
 
-Route::middleware(['can:manage-market', 'api.scope:staff-programs:write'])->group(function (): void {
+Route::middleware(['can:manage-market', 'api.scope:staff-programs:write', 'api.dangerous', 'api.idempotent:required'])->group(function (): void {
     Route::post('/market/resources/{marketResource}/toggle', [MarketController::class, 'toggle'])
         ->whereNumber('marketResource')
         ->name('market.resources.toggle');
