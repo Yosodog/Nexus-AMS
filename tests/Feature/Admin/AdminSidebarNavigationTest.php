@@ -46,6 +46,7 @@ class AdminSidebarNavigationTest extends TestCase
         $this->assertSame([
             'city-grants',
             'grant-programs',
+            'grant-repayments',
             'growth-circles',
             'loans',
             'accounts',
@@ -134,7 +135,7 @@ class AdminSidebarNavigationTest extends TestCase
         $this->assertSame(['workspace', 'economics', 'system'], $groups->pluck('id')->all());
         $this->assertTrue($groups->firstWhere('id', 'economics')['active']);
         $this->assertFalse($groups->firstWhere('id', 'workspace')['active']);
-        $this->assertSame(['loans'], collect($groups->firstWhere('id', 'economics')['items'])->pluck('id')->all());
+        $this->assertSame(['grant-repayments', 'loans'], collect($groups->firstWhere('id', 'economics')['items'])->pluck('id')->all());
         $this->assertSame(['Programs & funding'], collect($groups->firstWhere('id', 'economics')['sections'])->pluck('label')->all());
         $this->assertTrue($groups->firstWhere('id', 'economics')['sections'][0]['active']);
 

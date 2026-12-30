@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\DataTransferObjects\AllianceFinanceData;
 use App\Enums\CityGrantFailureReason;
+use App\Enums\GrantRepaymentProgram;
 use App\Events\AllianceExpenseOccurred;
 use App\Exceptions\CityGrantRequestException;
 use App\Models\Account;
@@ -12,6 +13,7 @@ use App\Models\CityGrant;
 use App\Models\CityGrantRequest;
 use App\Models\Nation;
 use App\Notifications\CityGrantNotification;
+use App\Services\GrantRepayments\GrantStayPolicy;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -245,9 +247,12 @@ class CityGrantService
             ]);
 
             // Update grant request status
+            $approvedAt = now();
+
             $lockedRequest->update([
                 'status' => 'approved',
-                'approved_at' => now(),
+                'approved_at' => $approvedAt,
+                'stay_until' => app(GrantStayPolicy::class)->stayUntil(GrantRepaymentProgram::CityGrant, $approvedAt),
                 'pending_key' => null,
             ]);
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Settings;
 
+use App\Enums\GrantRepaymentProgram;
 use Illuminate\Support\Carbon;
 
 class FinancePolicySettings
@@ -15,6 +16,10 @@ class FinancePolicySettings
     public const DEFAULT_LOTTERY_MAX_TICKETS_PER_PURCHASE = 100;
 
     public const DEFAULT_LOTTERY_MAX_TICKETS_PER_NATION = 10000;
+
+    public const DEFAULT_GRANT_REPAYMENT_DAYS = 30;
+
+    public const MAX_GRANT_REPAYMENT_DAYS = 730;
 
     public const MAX_LOTTERY_TICKET_PRICE_CENTS = 1000000000;
 
@@ -226,6 +231,32 @@ class FinancePolicySettings
         $this->settings->set('grant_approvals_enabled', $enabled ? 1 : 0);
     }
 
+    /**
+     * Whether members who leave early have to pay back awards from this program.
+     */
+    public function isGrantRepaymentRequired(GrantRepaymentProgram $program): bool
+    {
+        return (bool) $this->settings->get("{$program->value}_repayment_enabled");
+    }
+
+    /**
+     * How many days a member has to stay after an award from this program.
+     */
+    public function getGrantRepaymentDays(GrantRepaymentProgram $program): int
+    {
+        $value = $this->settings->get("{$program->value}_repayment_days");
+
+        return is_null($value)
+            ? self::DEFAULT_GRANT_REPAYMENT_DAYS
+            : $this->clampGrantRepaymentDays((int) $value);
+    }
+
+    public function setGrantRepaymentPolicy(GrantRepaymentProgram $program, bool $required, int $days): void
+    {
+        $this->settings->set("{$program->value}_repayment_enabled", $required ? 1 : 0);
+        $this->settings->set("{$program->value}_repayment_days", $this->clampGrantRepaymentDays($days));
+    }
+
     public function getLoanPaymentsPausedAt(): ?Carbon
     {
         $value = $this->settings->getFresh('loan_payments_paused_at');
@@ -340,6 +371,11 @@ class FinancePolicySettings
     public function setWithdrawMaxDailyCount(int $count): void
     {
         $this->settings->set('withdraw_max_daily_count', max(0, $count));
+    }
+
+    private function clampGrantRepaymentDays(int $days): int
+    {
+        return min(self::MAX_GRANT_REPAYMENT_DAYS, max(1, $days));
     }
 
     /**

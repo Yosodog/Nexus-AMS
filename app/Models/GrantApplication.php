@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\GrantDecisionReason;
+use App\Enums\GrantRepaymentProgram;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use LogicException;
 
@@ -56,6 +58,7 @@ class GrantApplication extends Model
         'denied_at',
         'decided_at',
         'disbursed_at',
+        'stay_until',
         'money',
         'coal',
         'oil',
@@ -81,6 +84,7 @@ class GrantApplication extends Model
         'denied_at' => 'datetime',
         'decided_at' => 'datetime',
         'disbursed_at' => 'datetime',
+        'stay_until' => 'datetime',
     ];
 
     /**
@@ -109,6 +113,15 @@ class GrantApplication extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by_user_id');
+    }
+
+    /**
+     * @return HasMany<GrantRepayment, $this>
+     */
+    public function repayments(): HasMany
+    {
+        return $this->hasMany(GrantRepayment::class, 'source_id')
+            ->where('program', GrantRepaymentProgram::Grant->value);
     }
 
     public function hasProgramSnapshot(): bool

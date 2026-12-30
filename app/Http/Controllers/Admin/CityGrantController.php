@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\GrantRepaymentProgram;
 use App\Http\Requests\Admin\BulkUpdateCityGrantsRequest;
 use App\Http\Requests\Admin\SendCityGrantReminderRequest;
 use App\Http\Requests\Admin\StoreCityGrantRangeRequest;
@@ -14,6 +15,7 @@ use App\Services\CityCostService;
 use App\Services\CityGrantProgramService;
 use App\Services\CityGrantService;
 use App\Services\CityGrantTierService;
+use App\Services\GrantRepayments\GrantStayPolicy;
 use App\Services\GrantRequirementService;
 use App\Services\SettingService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -30,6 +32,7 @@ class CityGrantController
 
     public function __construct(
         private readonly GrantRequirementService $grantRequirementService,
+        private readonly GrantStayPolicy $stayPolicy,
         private readonly CityGrantTierService $cityGrantTierService,
         private readonly CityGrantProgramService $cityGrantPrograms,
     ) {}
@@ -75,7 +78,11 @@ class CityGrantController
                 'totalFundsDistributed',
                 'grantApprovalsEnabled'
             )
-        )->with('grantRequirementBuilderConfig', $this->grantRequirementService->getBuilderConfig());
+        )->with([
+            'grantRequirementBuilderConfig' => $this->grantRequirementService->getBuilderConfig(),
+            'repaymentRequired' => $this->stayPolicy->isRequired(GrantRepaymentProgram::CityGrant),
+            'repaymentDays' => $this->stayPolicy->days(GrantRepaymentProgram::CityGrant),
+        ]);
     }
 
     /**

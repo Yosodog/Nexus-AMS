@@ -93,6 +93,7 @@ Staff can build audit rules with grouped conditions, exceptions, priorities, sch
 - Clear failure messages so members can see which requirements they have not met
 - Server-side checks shared by the web application and Discord bot
 - Approval controls, request history, amortization schedules, and protection against duplicate pending requests
+- An optional rule that members who leave within a set number of days pay their grants back, with staff alerts, repayment tracking, and an hourly check for departures the live feed missed
 
 Grant requirements are not tied to a fixed command. Staff can require a minimum city count, a specific project, a military threshold, time since the last project, a resource level, or a nested combination of conditions. Rules can require all conditions, any condition, or none of them. Staff can revise the policy from the admin interface, and Nexus applies it everywhere the program is available.
 
